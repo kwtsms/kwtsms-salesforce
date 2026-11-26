@@ -9,8 +9,10 @@ public with sharing class KwtSMSPostInstall implements InstallHandler {
         config.Debug_Logging__c = true;
         config.Default_Language__c = 'en';
         config.Cached_Balance__c = 0;
-        config.Cached_Coverage__c = '["965"]';
-        config.Cached_Sender_IDs__c = '["KWT-SMS"]';
+        // 2026-11-26 14:45 +03: caches moved from KwtSMS_Config__c to KwtSMS_Cache__c, set via settings service. Job 132.
+        KwtSMSSettingsService.setCoverage(new List<String>{ '965' });
+        // 2026-11-26 14:45 +03: caches moved from KwtSMS_Config__c to KwtSMS_Cache__c, set via settings service. Job 132.
+        KwtSMSSettingsService.setSenderIds(new List<String>{ 'KWT-SMS' });
         config.Gateway_Connected__c = false;
         config.Default_Country_Code__c = '965';
         upsert config;

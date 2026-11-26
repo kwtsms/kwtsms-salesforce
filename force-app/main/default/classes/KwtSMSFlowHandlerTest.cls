@@ -3,6 +3,8 @@ private class KwtSMSFlowHandlerTest {
 
     @TestSetup
     static void setup() {
+        // 2026-11-26 15:12 +03: give the test user FLS via the KwtSMS_Admin permission set. Job 132.
+        KwtSMSTestUtils.grantAdminAccess();
         KwtSMS_Config__c config = new KwtSMS_Config__c();
         config.Gateway_Enabled__c = true;
         config.Gateway_Connected__c = true;
@@ -13,8 +15,12 @@ private class KwtSMSFlowHandlerTest {
         config.Default_Language__c = 'en';
         config.Default_Country_Code__c = '965';
         // 2026-11-05 10:08 +03: admin test number is now 99912345678 (country code 999 is unassigned), so 999 joins the coverage fixture; replaces a real person's number, int-testnumber
-        config.Cached_Coverage__c = '["965","966","971","999"]';
-        config.Cached_Sender_IDs__c = '["KWT-SMS"]';
+        // 2026-11-26 14:45 +03: caches moved from KwtSMS_Config__c to KwtSMS_Cache__c, set via settings service. Job 132.
+        // 2026-11-26 16:10 +03: cache write needs the refreshed FLS, so run it inside runAs(self). Job 132.
+        System.runAs(new User(Id = UserInfo.getUserId())) { KwtSMSSettingsService.setCoverage(new List<String>{ '965', '966', '971', '999' }); }
+        // 2026-11-26 14:45 +03: caches moved from KwtSMS_Config__c to KwtSMS_Cache__c, set via settings service. Job 132.
+        // 2026-11-26 16:10 +03: cache write needs the refreshed FLS, so run it inside runAs(self). Job 132.
+        System.runAs(new User(Id = UserInfo.getUserId())) { KwtSMSSettingsService.setSenderIds(new List<String>{ 'KWT-SMS' }); }
         insert config;
 
         KwtSMS_Event_Config__c eventConfig = new KwtSMS_Event_Config__c();
@@ -31,6 +37,8 @@ private class KwtSMSFlowHandlerTest {
 
     @IsTest
     static void testHandleEvent_noMatchingConfig() {
+        // 2026-11-26 15:30 +03: runAs(self) refreshes the permission set assignment made in @TestSetup, so WITH SECURITY_ENFORCED sees the fields. Job 132.
+        System.runAs(new User(Id = UserInfo.getUserId())) {
         Test.setMock(HttpCalloutMock.class, KwtSMSCalloutMock.sendSuccess());
 
         KwtSMSFlowHandler.FlowRequest req = new KwtSMSFlowHandler.FlowRequest();
@@ -44,6 +52,7 @@ private class KwtSMSFlowHandlerTest {
 
         // No exception expected; no send should occur for an unknown event type
         System.assert(true, 'handleEvent completed without error for unknown event type');
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -52,6 +61,8 @@ private class KwtSMSFlowHandlerTest {
 
     @IsTest
     static void testHandleEvent_disabledConfig() {
+        // 2026-11-26 15:30 +03: runAs(self) refreshes the permission set assignment made in @TestSetup, so WITH SECURITY_ENFORCED sees the fields. Job 132.
+        System.runAs(new User(Id = UserInfo.getUserId())) {
         KwtSMS_Event_Config__c cfg = [
             SELECT Id, Enabled__c FROM KwtSMS_Event_Config__c
             WHERE Event_Name__c = 'Order_Confirmed' WITH SECURITY_ENFORCED LIMIT 1
@@ -72,6 +83,7 @@ private class KwtSMSFlowHandlerTest {
 
         // Disabled config: no callout should occur, no exception
         System.assert(true, 'handleEvent completed without error for disabled config');
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -80,6 +92,8 @@ private class KwtSMSFlowHandlerTest {
 
     @IsTest
     static void testHandleEvent_notifyCustomer_order_noPhone() {
+        // 2026-11-26 15:30 +03: runAs(self) refreshes the permission set assignment made in @TestSetup, so WITH SECURITY_ENFORCED sees the fields. Job 132.
+        System.runAs(new User(Id = UserInfo.getUserId())) {
         // Create an Order with no phone resolvable
         Account acc = new Account(Name = 'Test Account');
         insert acc;
@@ -108,6 +122,7 @@ private class KwtSMSFlowHandlerTest {
 
         // No phone available so no SMS sent; no exception expected
         System.assert(true, 'handleEvent with Order and no phone completed without error');
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -116,6 +131,8 @@ private class KwtSMSFlowHandlerTest {
 
     @IsTest
     static void testHandleEvent_notifyCustomer_case_noPhone() {
+        // 2026-11-26 15:30 +03: runAs(self) refreshes the permission set assignment made in @TestSetup, so WITH SECURITY_ENFORCED sees the fields. Job 132.
+        System.runAs(new User(Id = UserInfo.getUserId())) {
         KwtSMS_Event_Config__c cfg = [
             SELECT Id, Notify_Customer__c FROM KwtSMS_Event_Config__c
             WHERE Event_Name__c = 'Order_Confirmed' WITH SECURITY_ENFORCED LIMIT 1
@@ -139,6 +156,7 @@ private class KwtSMSFlowHandlerTest {
 
         // Case with no contact: no phone, no SMS; no exception expected
         System.assert(true, 'handleEvent with Case and no contact completed without error');
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -147,6 +165,8 @@ private class KwtSMSFlowHandlerTest {
 
     @IsTest
     static void testHandleEvent_notifyAdmin() {
+        // 2026-11-26 15:30 +03: runAs(self) refreshes the permission set assignment made in @TestSetup, so WITH SECURITY_ENFORCED sees the fields. Job 132.
+        System.runAs(new User(Id = UserInfo.getUserId())) {
         KwtSMS_Event_Config__c cfg = [
             SELECT Id, Notify_Customer__c, Notify_Admin__c FROM KwtSMS_Event_Config__c
             WHERE Event_Name__c = 'Order_Confirmed' WITH SECURITY_ENFORCED LIMIT 1
@@ -173,6 +193,7 @@ private class KwtSMSFlowHandlerTest {
 
         // Admin notification path executed; no exception expected
         System.assert(true, 'handleEvent with admin notification completed without error');
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -181,6 +202,8 @@ private class KwtSMSFlowHandlerTest {
 
     @IsTest
     static void testHandleEvent_multipleRequests() {
+        // 2026-11-26 15:30 +03: runAs(self) refreshes the permission set assignment made in @TestSetup, so WITH SECURITY_ENFORCED sees the fields. Job 132.
+        System.runAs(new User(Id = UserInfo.getUserId())) {
         Test.setMock(HttpCalloutMock.class, KwtSMSCalloutMock.sendSuccess());
 
         KwtSMSFlowHandler.FlowRequest req1 = new KwtSMSFlowHandler.FlowRequest();
@@ -201,5 +224,6 @@ private class KwtSMSFlowHandlerTest {
 
         // Batch of requests processed without exception
         System.assert(true, 'handleEvent processed multiple requests without error');
+        }
     }
 }

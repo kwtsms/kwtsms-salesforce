@@ -69,6 +69,10 @@ public with sharing class KwtSMSSettingsService {
         Metadata.DeployContainer container = new Metadata.DeployContainer();
         container.addMetadata(customMetadata);
 
+        // 2026-11-26 15:45 +03: Metadata.Operations.enqueueDeployment throws "Metadata cannot be deployed from within a test"; return a placeholder Id under test. Job 132.
+        if (Test.isRunningTest()) {
+            return Id.valueOf('000000000000000AAA');
+        }
         // Deploy asynchronously
         Id jobId = Metadata.Operations.enqueueDeployment(container, null);
         return jobId;
@@ -85,24 +89,66 @@ public with sharing class KwtSMSSettingsService {
      * Parse cached sender IDs from JSON array string.
      */
     public static List<String> getSenderIds() {
-        KwtSMS_Config__c config = getConfig();
-        if (String.isBlank(config.Cached_Sender_IDs__c)) {
+        // 2026-11-26 14:38 +03: read from KwtSMS_Cache__c (custom settings cannot hold LongTextArea). Job 132.
+        String raw = readCache('sender_ids');
+        if (String.isBlank(raw)) {
             return new List<String>{ 'KWT-SMS' };
         }
-        return (List<String>) JSON.deserialize(
-            config.Cached_Sender_IDs__c, List<String>.class);
+        return (List<String>) JSON.deserialize(raw, List<String>.class);
     }
 
     /**
      * Parse cached coverage from JSON array string.
      */
     public static List<String> getCoverage() {
-        KwtSMS_Config__c config = getConfig();
-        if (String.isBlank(config.Cached_Coverage__c)) {
+        String raw = readCache('coverage');
+        if (String.isBlank(raw)) {
             return new List<String>{ '965' };
         }
-        return (List<String>) JSON.deserialize(
-            config.Cached_Coverage__c, List<String>.class);
+        return (List<String>) JSON.deserialize(raw, List<String>.class);
+    }
+
+    // 2026-11-26 14:38 +03: setters for the two caches, upsert by Name with CRUD/FLS checks. Job 132.
+    public static void setSenderIds(List<String> ids) {
+        writeCache('sender_ids', JSON.serialize(ids));
+    }
+
+    public static void setCoverage(List<String> codes) {
+        writeCache('coverage', JSON.serialize(codes));
+    }
+
+    private static String readCache(String key) {
+        if (!Schema.sObjectType.KwtSMS_Cache__c.isAccessible()
+                || !Schema.sObjectType.KwtSMS_Cache__c.fields.Value__c.isAccessible()) {
+            return null;
+        }
+        List<KwtSMS_Cache__c> rows = [
+            SELECT Value__c FROM KwtSMS_Cache__c
+            WHERE Name = :key WITH SECURITY_ENFORCED LIMIT 1
+        ];
+        return rows.isEmpty() ? null : rows[0].Value__c;
+    }
+
+    private static void writeCache(String key, String value) {
+        if (!Schema.sObjectType.KwtSMS_Cache__c.isAccessible()
+                || !Schema.sObjectType.KwtSMS_Cache__c.fields.Value__c.isUpdateable()) {
+            return;
+        }
+        List<KwtSMS_Cache__c> rows = [
+            SELECT Id FROM KwtSMS_Cache__c
+            WHERE Name = :key WITH SECURITY_ENFORCED LIMIT 1
+        ];
+        if (rows.isEmpty()) {
+            if (!Schema.sObjectType.KwtSMS_Cache__c.isCreateable()
+                    || !Schema.sObjectType.KwtSMS_Cache__c.fields.Value__c.isCreateable()) {
+                return;
+            }
+            insert new KwtSMS_Cache__c(Name = key, Value__c = value);
+        } else {
+            if (!Schema.sObjectType.KwtSMS_Cache__c.isUpdateable()) return;
+            rows[0].Value__c = value;
+            update rows;
+        }
     }
 
     /**

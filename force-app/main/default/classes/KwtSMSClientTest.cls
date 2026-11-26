@@ -1,3 +1,4 @@
+// 2026-11-26 14:52 +03: System.assertNull/assertNotNull do not exist; replaced with Assert.isNull/isNotNull. Job 132.
 @IsTest
 private class KwtSMSClientTest {
 
@@ -20,7 +21,7 @@ private class KwtSMSClientTest {
         System.assertEquals(1, resp.numbers, 'numbers should be 1');
         System.assertEquals(1, resp.pointsCharged, 'points-charged should be 1');
         System.assertEquals(149, resp.balanceAfter, 'balance-after should be 149');
-        System.assertNull(resp.errorCode, 'errorCode should be null on success');
+        Assert.isNull(resp.errorCode, 'errorCode should be null on success');
     }
 
     @IsTest
@@ -33,7 +34,7 @@ private class KwtSMSClientTest {
 
         System.assertEquals('ERROR', resp.result, 'Result should be ERROR on auth failure');
         System.assertEquals('ERR003', resp.errorCode, 'errorCode should be ERR003');
-        System.assertNotNull(resp.errorDescription, 'errorDescription should not be null');
+        Assert.isNotNull(resp.errorDescription, 'errorDescription should not be null');
     }
 
     @IsTest
@@ -58,7 +59,7 @@ private class KwtSMSClientTest {
         System.assertEquals('OK', resp.result, 'Result should be OK on balance success');
         System.assertEquals(150, resp.available, 'available should be 150');
         System.assertEquals(1000, resp.purchased, 'purchased should be 1000');
-        System.assertNull(resp.errorCode, 'errorCode should be null on success');
+        Assert.isNull(resp.errorCode, 'errorCode should be null on success');
     }
 
     @IsTest

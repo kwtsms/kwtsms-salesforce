@@ -54,11 +54,12 @@ public with sharing class KwtSMSController {
 
             // Fetch sender IDs
             List<String> senderIds = KwtSMSClient.getSenderIds(username, password);
-            config.Cached_Sender_IDs__c = JSON.serialize(senderIds);
-
             // Fetch coverage
             List<String> coverage = KwtSMSClient.getCoverage(username, password);
-            config.Cached_Coverage__c = JSON.serialize(coverage);
+            // 2026-11-26 14:40 +03: caches moved to KwtSMS_Cache__c via settings service setters. Job 132.
+            // 2026-11-26 15:55 +03: both callouts first, cache DML after; DML between callouts throws "uncommitted work pending". Job 132.
+            KwtSMSSettingsService.setSenderIds(senderIds);
+            KwtSMSSettingsService.setCoverage(coverage);
 
             config.Last_Sync__c = Datetime.now();
             KwtSMSSettingsService.saveConfig(config);
@@ -85,8 +86,9 @@ public with sharing class KwtSMSController {
         KwtSMS_Config__c config = KwtSMSSettingsService.getConfig();
         config.Gateway_Connected__c = false;
         config.Cached_Balance__c = 0;
-        config.Cached_Sender_IDs__c = '["KWT-SMS"]';
-        config.Cached_Coverage__c = '["965"]';
+        // 2026-11-26 14:40 +03: caches moved to KwtSMS_Cache__c. Job 132.
+        KwtSMSSettingsService.setSenderIds(new List<String>{ 'KWT-SMS' });
+        KwtSMSSettingsService.setCoverage(new List<String>{ '965' });
         config.Last_Sync__c = null;
         KwtSMSSettingsService.saveConfig(config);
         KwtSMSLogger.logInfo('LOGOUT', 'Gateway logout');
@@ -107,9 +109,11 @@ public with sharing class KwtSMSController {
             config.Cached_Balance__c = balance.available;
         }
         List<String> senderIds = KwtSMSClient.getSenderIds(username, password);
-        if (!senderIds.isEmpty()) config.Cached_Sender_IDs__c = JSON.serialize(senderIds);
         List<String> coverage = KwtSMSClient.getCoverage(username, password);
-        if (!coverage.isEmpty()) config.Cached_Coverage__c = JSON.serialize(coverage);
+        // 2026-11-26 14:40 +03: caches moved to KwtSMS_Cache__c. Job 132.
+        // 2026-11-26 15:55 +03: both callouts first, cache DML after; DML between callouts throws "uncommitted work pending". Job 132.
+        if (!senderIds.isEmpty()) KwtSMSSettingsService.setSenderIds(senderIds);
+        if (!coverage.isEmpty()) KwtSMSSettingsService.setCoverage(coverage);
 
         config.Last_Sync__c = Datetime.now();
         KwtSMSSettingsService.saveConfig(config);
