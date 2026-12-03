@@ -179,6 +179,25 @@ private class KwtSMSEngineTest {
         }
     }
 
+    // 2026-12-03 08:50 +03 integration job 245: over 200 numbers must start the bulk queueable (it was logged, never sent).
+    @IsTest
+    static void testSend_over200_enqueuesBulk() {
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+        Test.setMock(HttpCalloutMock.class, KwtSMSCalloutMock.sendSuccess());
+        List<String> phones = new List<String>();
+        for (Integer i = 0; i < 250; i++) {
+            phones.add('99912' + String.valueOf(100000 + i));
+        }
+
+        Test.startTest();
+        KwtSMSEngine.SendResult result = KwtSMSEngine.send(phones, 'Bulk test', null);
+        System.assertEquals(1, Limits.getQueueableJobs(), 'Expected one bulk queueable for 250 numbers');
+        Test.stopTest();
+
+        System.assertEquals('Sent', result.status, 'Expected Sent (accepted) for a bulk send');
+        }
+    }
+
     @IsTest
     static void testSend_updatesBalance() {
         // 2026-11-26 15:40 +03: runAs(self) refreshes the permission set assignment made in @TestSetup, so WITH SECURITY_ENFORCED sees the fields. Job 132.

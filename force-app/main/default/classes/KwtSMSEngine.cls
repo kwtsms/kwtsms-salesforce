@@ -140,8 +140,9 @@ public with sharing class KwtSMSEngine {
                 KwtSMSLogger.logError('SMS_SEND', 'Exception: ' + e.getMessage());
             }
         } else {
-            // Bulk: will be handled by KwtSMSBulkSendQueueable (Task 13)
-            // For now, log that bulk send was triggered
+            // 2026-12-03 08:50 +03 integration job 245: over 200 numbers was logged as queued but never sent. Hand the list to
+            // KwtSMSBulkSendQueueable (90 per request, chained jobs); 'Sent' kept because callers read it as accepted.
+            System.enqueueJob(new KwtSMSBulkSendQueueable(validPhones, message, activeSender, 0));
             result.status = 'Sent';
             result.errorMessage = 'Queued for bulk processing';
             KwtSMSLogger.logInfo('SMS_SEND', 'Bulk send queued: ' + validPhones.size() + ' numbers');
