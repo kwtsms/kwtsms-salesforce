@@ -24,6 +24,20 @@ private class KwtSMSClientTest {
         Assert.isNull(resp.errorCode, 'errorCode should be null on success');
     }
 
+    // 2026-12-03 22:08 +03: decimal credits are kept, not truncated (#2172)
+    @IsTest
+    static void testSend_decimalCredits() {
+        Test.setMock(HttpCalloutMock.class, new KwtSMSCalloutMock(
+            '{"result":"OK","msg-id":"abc123def456","numbers":1,"points-charged":1.5,"balance-after":44.5}', 200));
+        Test.startTest();
+        KwtSMSClient.SendResponse resp = KwtSMSClient.send(
+            TEST_MOBILE, 'Hello', TEST_SENDER, TEST_USERNAME, TEST_PASSWORD, false);
+        Test.stopTest();
+
+        System.assertEquals(1.5, resp.pointsCharged, 'points-charged 1.5 should be kept');
+        System.assertEquals(44.5, resp.balanceAfter, 'balance-after 44.5 should be kept');
+    }
+
     @IsTest
     static void testSend_authError() {
         Test.setMock(HttpCalloutMock.class, KwtSMSCalloutMock.authError());

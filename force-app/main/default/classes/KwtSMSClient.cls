@@ -12,7 +12,8 @@ public with sharing class KwtSMSClient {
         public String result;
         public String msgId;
         public Integer numbers;
-        public Integer pointsCharged;
+        // 2026-12-03 22:08 +03: Decimal so decimal credits (1.5) are kept, not truncated (#2172)
+        public Decimal pointsCharged;
         public Decimal balanceAfter;
         public String errorCode;
         public String errorDescription;
@@ -147,7 +148,8 @@ public with sharing class KwtSMSClient {
         if (resp.result == 'OK') {
             resp.msgId = (String) parsed.get('msg-id');
             resp.numbers = parsed.get('numbers') != null ? Integer.valueOf(parsed.get('numbers')) : 0;
-            resp.pointsCharged = parsed.get('points-charged') != null ? Integer.valueOf(parsed.get('points-charged')) : 0;
+            // 2026-12-03 22:08 +03: parse as Decimal, Integer.valueOf dropped the fraction (#2172)
+            resp.pointsCharged = parsed.get('points-charged') != null ? Decimal.valueOf(String.valueOf(parsed.get('points-charged'))) : 0;
             resp.balanceAfter = parsed.get('balance-after') != null ? Decimal.valueOf(String.valueOf(parsed.get('balance-after'))) : 0;
         } else {
             resp.errorCode = (String) parsed.get('code');
