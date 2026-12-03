@@ -20,8 +20,9 @@ private class KwtSMSMessageUtilsTest {
     @IsTest
     static void testCleanMessage_stripsHiddenChars() {
         // Build a string with zero-width space (U+200B) and zero-width joiner (U+200D)
-        String zwsp = String.fromCharArray(new List<Integer>{ 0x200B });
-        String zwj  = String.fromCharArray(new List<Integer>{ 0x200D });
+        // 2026-11-26 14:30 +03: decimal code points, Apex has no hex literals. Job 132.
+        String zwsp = String.fromCharArray(new List<Integer>{ 8203 });
+        String zwj  = String.fromCharArray(new List<Integer>{ 8205 });
         String input = 'Hello' + zwsp + zwj + 'World';
         String result = KwtSMSMessageUtils.cleanMessage(input);
         System.assertEquals('HelloWorld', result, 'Zero-width characters should be stripped');
@@ -30,9 +31,10 @@ private class KwtSMSMessageUtilsTest {
     @IsTest
     static void testCleanMessage_convertsArabicNumerals() {
         // Arabic-Indic digits U+0660-U+0669: 1, 2, 3
-        String one   = String.fromCharArray(new List<Integer>{ 0x0661 });
-        String two   = String.fromCharArray(new List<Integer>{ 0x0662 });
-        String three = String.fromCharArray(new List<Integer>{ 0x0663 });
+        // 2026-11-26 14:30 +03: decimal code points (U+0661-U+0663), Apex has no hex literals. Job 132.
+        String one   = String.fromCharArray(new List<Integer>{ 1633 });
+        String two   = String.fromCharArray(new List<Integer>{ 1634 });
+        String three = String.fromCharArray(new List<Integer>{ 1635 });
         String input = one + two + three;
         String result = KwtSMSMessageUtils.cleanMessage(input);
         System.assertEquals('123', result, 'Arabic-Indic digits should be converted to Latin digits');

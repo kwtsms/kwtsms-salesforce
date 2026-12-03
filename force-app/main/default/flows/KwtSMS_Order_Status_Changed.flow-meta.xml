@@ -8,12 +8,17 @@
     <start>
         <locationX>50</locationX>
         <locationY>0</locationY>
-        <connector>
-            <targetReference>Handle_SMS_Event</targetReference>
-        </connector>
+        <!-- 2026-11-26 15:00 +03: callouts cannot run in the immediate path of a record-triggered flow; run the action in an async-after-commit path. Job 132. -->
         <object>Order</object>
         <recordTriggerType>Update</recordTriggerType>
         <triggerType>RecordAfterSave</triggerType>
+        <scheduledPaths>
+            <name>Async_Send</name>
+            <connector>
+                <targetReference>Handle_SMS_Event</targetReference>
+            </connector>
+            <pathType>AsyncAfterCommit</pathType>
+        </scheduledPaths>
         <filterLogic>and</filterLogic>
         <filters>
             <field>Status</field>

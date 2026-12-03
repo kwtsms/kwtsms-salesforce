@@ -77,7 +77,13 @@ public with sharing class KwtSMSTemplateEngine {
         Map<String, String> values = new Map<String, String>();
         Map<String, String> fieldMap = getFieldMap(eventType);
 
-        if (fieldMap == null || recordId == null) return values;
+        if (fieldMap == null) return values;
+        // 2026-11-26 15:50 +03: with no record, every placeholder resolves to empty instead of being left as {{...}} in the SMS. Job 132.
+        if (recordId == null) {
+            for (String placeholder : fieldMap.keySet()) values.put(placeholder, '');
+            values.put('{{company_name}}', UserInfo.getOrganizationName());
+            return values;
+        }
 
         // Determine object type and query
         String objectType = getObjectType(eventType);

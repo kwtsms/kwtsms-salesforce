@@ -46,7 +46,7 @@ Once published, install directly from AppExchange with one click. No code deploy
 2. Go to the **Settings** tab and enter your kwtSMS API credentials.
 3. Click **Login** on the **Gateway** tab to validate the connection.
 4. Configure notification templates on the **Settings** tab.
-5. Assign the `KwtSMS Admin` or `KwtSMS User` permission set to relevant users.
+5. Assign the `KwtSMS Admin` permission set to the users who send SMS or manage the settings.
 
 ## Local Development
 

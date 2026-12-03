@@ -1,3 +1,4 @@
+// 2026-11-26 14:52 +03: System.assertNull/assertNotNull do not exist; replaced with Assert.isNull/isNotNull. Job 132.
 @IsTest
 private class KwtSMSClientTest {
 
@@ -20,7 +21,21 @@ private class KwtSMSClientTest {
         System.assertEquals(1, resp.numbers, 'numbers should be 1');
         System.assertEquals(1, resp.pointsCharged, 'points-charged should be 1');
         System.assertEquals(149, resp.balanceAfter, 'balance-after should be 149');
-        System.assertNull(resp.errorCode, 'errorCode should be null on success');
+        Assert.isNull(resp.errorCode, 'errorCode should be null on success');
+    }
+
+    // 2026-12-03 22:08 +03: decimal credits are kept, not truncated (#2172)
+    @IsTest
+    static void testSend_decimalCredits() {
+        Test.setMock(HttpCalloutMock.class, new KwtSMSCalloutMock(
+            '{"result":"OK","msg-id":"abc123def456","numbers":1,"points-charged":1.5,"balance-after":44.5}', 200));
+        Test.startTest();
+        KwtSMSClient.SendResponse resp = KwtSMSClient.send(
+            TEST_MOBILE, 'Hello', TEST_SENDER, TEST_USERNAME, TEST_PASSWORD, false);
+        Test.stopTest();
+
+        System.assertEquals(1.5, resp.pointsCharged, 'points-charged 1.5 should be kept');
+        System.assertEquals(44.5, resp.balanceAfter, 'balance-after 44.5 should be kept');
     }
 
     @IsTest
@@ -33,7 +48,7 @@ private class KwtSMSClientTest {
 
         System.assertEquals('ERROR', resp.result, 'Result should be ERROR on auth failure');
         System.assertEquals('ERR003', resp.errorCode, 'errorCode should be ERR003');
-        System.assertNotNull(resp.errorDescription, 'errorDescription should not be null');
+        Assert.isNotNull(resp.errorDescription, 'errorDescription should not be null');
     }
 
     @IsTest
@@ -58,7 +73,7 @@ private class KwtSMSClientTest {
         System.assertEquals('OK', resp.result, 'Result should be OK on balance success');
         System.assertEquals(150, resp.available, 'available should be 150');
         System.assertEquals(1000, resp.purchased, 'purchased should be 1000');
-        System.assertNull(resp.errorCode, 'errorCode should be null on success');
+        Assert.isNull(resp.errorCode, 'errorCode should be null on success');
     }
 
     @IsTest

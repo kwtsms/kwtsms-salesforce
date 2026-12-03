@@ -13,10 +13,11 @@ public with sharing class KwtSMSPhoneUtils {
         String result = '';
         for (Integer i = 0; i < phone.length(); i++) {
             Integer cp = phone.charAt(i);
-            if (cp >= 0x0660 && cp <= 0x0669) {
-                result += String.valueOf(cp - 0x0660);
-            } else if (cp >= 0x06F0 && cp <= 0x06F9) {
-                result += String.valueOf(cp - 0x06F0);
+            // 2026-11-26 14:30 +03: Apex has no hex literals (first real deploy failed); decimal code points. Job 132, Boss 2213.
+            if (cp >= 1632 && cp <= 1641) {          // U+0660-U+0669
+                result += String.valueOf(cp - 1632);
+            } else if (cp >= 1776 && cp <= 1785) {   // U+06F0-U+06F9
+                result += String.valueOf(cp - 1776);
             } else {
                 result += phone.substring(i, i + 1);
             }

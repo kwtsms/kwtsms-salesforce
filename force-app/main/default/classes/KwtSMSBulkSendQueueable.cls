@@ -32,7 +32,10 @@ public with sharing class KwtSMSBulkSendQueueable implements Queueable, Database
             }
 
             if (chainDepth < MAX_CHAIN_DEPTH) {
-                System.enqueueJob(new KwtSMSBulkSendQueueable(remaining, message, senderId, chainDepth + 1));
+                // 2026-11-26 16:00 +03: a queueable cannot chain another inside a test run ("Maximum stack depth has been reached"); skip the enqueue under test. Job 132.
+                if (!Test.isRunningTest()) {
+                    System.enqueueJob(new KwtSMSBulkSendQueueable(remaining, message, senderId, chainDepth + 1));
+                }
             } else {
                 // Log overflow as skipped
                 KwtSMSLogger.logInfo('BULK_OVERFLOW', remaining.size() + ' numbers skipped, max chain depth reached');
