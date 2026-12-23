@@ -1,4 +1,4 @@
-import { LightningElement, wire, track } from 'lwc';
+import { LightningElement, api, track } from 'lwc';
 import getDashboardData from '@salesforce/apex/KwtSMSController.getDashboardData';
 
 const RECENT_LOG_COLUMNS = [
@@ -33,16 +33,21 @@ export default class KwtsmsDashboard extends LightningElement {
 
     recentLogColumns = RECENT_LOG_COLUMNS;
 
-    @wire(getDashboardData)
-    wiredDashboard({ error, data }) {
-        if (data) {
+    connectedCallback() {
+        this.refresh();
+    }
+
+    @api
+    async refresh() {
+        try {
+            const data = await getDashboardData();
             this.data = data;
             this.eventConfigs = this._mapEventConfigs(data.eventConfigs || []);
             this.adminRecipients = data.adminRecipients || [];
             this.recentLogs = data.recentLogs || [];
             this.isLoading = false;
             this.hasError = false;
-        } else if (error) {
+        } catch (error) {
             this.errorMessage = error.body ? error.body.message : 'Failed to load dashboard data.';
             this.isLoading = false;
             this.hasError = true;

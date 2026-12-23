@@ -26,8 +26,11 @@ import labelMessage from '@salesforce/label/c.KwtSMS_Label_Message';
 import labelSendTestSms from '@salesforce/label/c.KwtSMS_Btn_SendTestSMS';
 import labelGatewayTestTitle from '@salesforce/label/c.KwtSMS_GatewayTest_Title';
 import labelTestSuccess from '@salesforce/label/c.KwtSMS_GatewayTest_Success';
+import labelConnected from '@salesforce/label/c.KwtSMS_Status_Connected';
 import labelLoginFailed from '@salesforce/label/c.KwtSMS_Error_LoginFailed';
 import labelSendFailed from '@salesforce/label/c.KwtSMS_Error_SendFailed';
+
+const labelDone = 'Done';
 
 export default class KwtsmsGateway extends LightningElement {
     label = {
@@ -102,29 +105,14 @@ export default class KwtsmsGateway extends LightningElement {
         this.isLoading = true;
         try {
             const config = await getGatewayConfig();
-            if (config && config.isConnected) {
+            if (config && config.gatewayConnected) {
                 this.isConnected = true;
-                this.balance = config.balance || 0;
-                this.lastSync = config.lastSync || '';
-                this.selectedSenderId = config.selectedSenderId;
-                this.selectedCountryCode = config.selectedCountryCode;
-                this.testMode = config.testMode !== undefined ? config.testMode : true;
-                this.debugLogging = config.debugLogging !== undefined ? config.debugLogging : true;
-
-                if (config.senderIds && config.senderIds.length > 0) {
-                    this.senderIdOptions = config.senderIds.map(id => ({ label: id, value: id }));
-                }
-                if (config.countryCodes && config.countryCodes.length > 0) {
-                    this.countryCodeOptions = config.countryCodes.map(cc => ({
-                        label: cc.label || cc.value,
-                        value: cc.value
-                    }));
-                }
+                this.applyConfig(config);
 
                 try {
                     const recipients = await getAdminRecipients();
                     if (recipients && recipients.length > 0) {
-                        this.testPhone = recipients[0].phone || '';
+                        this.testPhone = recipients[0].Phone__c || '';
                     }
                 } catch (recipientError) {
                     // Non-critical, leave testPhone empty
@@ -137,6 +125,28 @@ export default class KwtsmsGateway extends LightningElement {
         } finally {
             this.isLoading = false;
         }
+    }
+
+    applyConfig(config) {
+        this.balance = config.balance || 0;
+        this.lastSync = config.lastSync || '';
+        this.selectedSenderId = config.senderId;
+        this.selectedCountryCode = config.defaultCountryCode;
+        this.testMode = config.testMode !== false;
+        this.debugLogging = config.debugLogging === true;
+        this.senderIdOptions = this.toOptions(config.senderIds, config.senderId);
+        this.countryCodeOptions = this.toOptions(config.coverage, config.defaultCountryCode);
+    }
+
+    // The saved value stays in the list, so saving other settings never clears it
+    toOptions(values, saved) {
+        const list = [...(values || [])];
+        if (saved && !list.includes(saved)) list.unshift(saved);
+        return list.map(value => ({ label: value, value }));
+    }
+
+    get formattedLastSync() {
+        return this.lastSync ? new Date(this.lastSync).toLocaleString() : '';
     }
 
     get formattedBalance() {
@@ -159,29 +169,24 @@ export default class KwtsmsGateway extends LightningElement {
         try {
             const result = await login({ username: this.username, password: this.password });
             if (result && result.success) {
+                this.password = '';
+                // The server saves the new state in the background: show the answer now
+                const config = await getGatewayConfig();
+                this.applyConfig({
+                    ...config,
+                    balance: result.balance,
+                    senderIds: result.senderIds,
+                    coverage: result.coverage,
+                    lastSync: new Date().toISOString()
+                });
                 this.isConnected = true;
-                this.balance = result.balance || 0;
-                this.lastSync = result.lastSync || '';
-                this.selectedSenderId = result.selectedSenderId;
-                this.selectedCountryCode = result.selectedCountryCode;
-                this.testMode = result.testMode !== undefined ? result.testMode : true;
-                this.debugLogging = result.debugLogging !== undefined ? result.debugLogging : true;
-                if (result.senderIds && result.senderIds.length > 0) {
-                    this.senderIdOptions = result.senderIds.map(id => ({ label: id, value: id }));
-                }
-                if (result.countryCodes && result.countryCodes.length > 0) {
-                    this.countryCodeOptions = result.countryCodes.map(cc => ({
-                        label: cc.label || cc.value,
-                        value: cc.value
-                    }));
-                }
                 this.dispatchEvent(new ShowToastEvent({
                     title: labelGatewayLogin,
-                    message: labelTestSuccess,
+                    message: labelConnected,
                     variant: 'success'
                 }));
             } else {
-                this.loginError = (result && result.errorMessage) ? result.errorMessage : labelLoginFailed;
+                this.loginError = (result && result.error) ? result.error : labelLoginFailed;
             }
         } catch (error) {
             this.loginError = (error && error.body && error.body.message) ? error.body.message : labelLoginFailed;
@@ -220,23 +225,11 @@ export default class KwtsmsGateway extends LightningElement {
     async handleReload() {
         this.isLoading = true;
         try {
-            const result = await reload();
-            if (result) {
-                this.balance = result.balance || this.balance;
-                this.lastSync = result.lastSync || this.lastSync;
-                if (result.senderIds && result.senderIds.length > 0) {
-                    this.senderIdOptions = result.senderIds.map(id => ({ label: id, value: id }));
-                }
-                if (result.countryCodes && result.countryCodes.length > 0) {
-                    this.countryCodeOptions = result.countryCodes.map(cc => ({
-                        label: cc.label || cc.value,
-                        value: cc.value
-                    }));
-                }
-            }
+            await reload();
+            await this.loadConfig();
             this.dispatchEvent(new ShowToastEvent({
                 title: labelReload,
-                message: labelTestSuccess,
+                message: labelDone,
                 variant: 'success'
             }));
         } catch (error) {
@@ -255,13 +248,13 @@ export default class KwtsmsGateway extends LightningElement {
         try {
             await saveGatewaySettings({
                 senderId: this.selectedSenderId,
-                countryCode: this.selectedCountryCode,
+                defaultCountryCode: this.selectedCountryCode,
                 testMode: this.testMode,
                 debugLogging: this.debugLogging
             });
             this.dispatchEvent(new ShowToastEvent({
                 title: labelSave,
-                message: labelTestSuccess,
+                message: labelDone,
                 variant: 'success'
             }));
         } catch (error) {
@@ -289,7 +282,7 @@ export default class KwtsmsGateway extends LightningElement {
                 this.testResult = labelTestSuccess + (result.msgId ? ' (ID: ' + result.msgId + ')' : '');
             } else {
                 this.testSuccess = false;
-                this.testResult = labelSendFailed + (result && result.errorCode ? ' (Code: ' + result.errorCode + ')' : '');
+                this.testResult = (result && result.errorMessage) ? result.errorMessage : labelSendFailed;
             }
         } catch (error) {
             this.testSuccess = false;

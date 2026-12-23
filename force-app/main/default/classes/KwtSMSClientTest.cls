@@ -1,10 +1,11 @@
+// System.assertNull/assertNotNull do not exist; replaced with Assert.isNull/isNotNull.
 @IsTest
 private class KwtSMSClientTest {
 
     private static final String TEST_USERNAME = 'testuser';
     private static final String TEST_PASSWORD = 'testpass';
     private static final String TEST_SENDER  = 'KWT-SMS';
-    // 2026-11-05 10:08 +03: pass-through placeholder (client does not validate, mock ignores it), replaces a real person's number, int-testnumber
+    // pass-through placeholder (client does not validate, mock ignores it), replaces a real person's number
     private static final String TEST_MOBILE  = '965XXXXXXXX';
 
     @IsTest
@@ -20,7 +21,21 @@ private class KwtSMSClientTest {
         System.assertEquals(1, resp.numbers, 'numbers should be 1');
         System.assertEquals(1, resp.pointsCharged, 'points-charged should be 1');
         System.assertEquals(149, resp.balanceAfter, 'balance-after should be 149');
-        System.assertNull(resp.errorCode, 'errorCode should be null on success');
+        Assert.isNull(resp.errorCode, 'errorCode should be null on success');
+    }
+
+    // decimal credits are kept, not truncated
+    @IsTest
+    static void testSend_decimalCredits() {
+        Test.setMock(HttpCalloutMock.class, new KwtSMSCalloutMock(
+            '{"result":"OK","msg-id":"abc123def456","numbers":1,"points-charged":1.5,"balance-after":44.5}', 200));
+        Test.startTest();
+        KwtSMSClient.SendResponse resp = KwtSMSClient.send(
+            TEST_MOBILE, 'Hello', TEST_SENDER, TEST_USERNAME, TEST_PASSWORD, false);
+        Test.stopTest();
+
+        System.assertEquals(1.5, resp.pointsCharged, 'points-charged 1.5 should be kept');
+        System.assertEquals(44.5, resp.balanceAfter, 'balance-after 44.5 should be kept');
     }
 
     @IsTest
@@ -33,7 +48,7 @@ private class KwtSMSClientTest {
 
         System.assertEquals('ERROR', resp.result, 'Result should be ERROR on auth failure');
         System.assertEquals('ERR003', resp.errorCode, 'errorCode should be ERR003');
-        System.assertNotNull(resp.errorDescription, 'errorDescription should not be null');
+        Assert.isNotNull(resp.errorDescription, 'errorDescription should not be null');
     }
 
     @IsTest
@@ -58,7 +73,7 @@ private class KwtSMSClientTest {
         System.assertEquals('OK', resp.result, 'Result should be OK on balance success');
         System.assertEquals(150, resp.available, 'available should be 150');
         System.assertEquals(1000, resp.purchased, 'purchased should be 1000');
-        System.assertNull(resp.errorCode, 'errorCode should be null on success');
+        Assert.isNull(resp.errorCode, 'errorCode should be null on success');
     }
 
     @IsTest
@@ -154,7 +169,7 @@ private class KwtSMSClientTest {
             'Request body should include test flag set to 1 when testMode is true');
     }
 
-    // 2026-11-05 15:00 +03: every call names the integration in the User-Agent and the "client" field, #939.
+    // every call names the integration in the User-Agent and the "client" field.
     @IsTest
     static void testRequest_identifiesIntegration() {
         HeaderCaptureMock captureMock = new HeaderCaptureMock();
@@ -178,7 +193,7 @@ private class KwtSMSClientTest {
     private class HeaderCaptureMock implements HttpCalloutMock {
         public String capturedContentType;
         public String capturedAccept;
-        // 2026-11-05 15:00 +03: also capture the User-Agent and the body for the integration token test, #939.
+        // also capture the User-Agent and the body for the integration token test.
         public String capturedUserAgent;
         public String capturedBody;
         public HttpResponse respond(HttpRequest req) {

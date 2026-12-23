@@ -34,11 +34,11 @@ public class KwtSMSCalloutMock implements HttpCalloutMock {
 
     public static KwtSMSCalloutMock coverageSuccess() {
         return new KwtSMSCalloutMock(
-            '{"result":"OK","coverage":["965","966","971","20","44"]}', 200);
+            '{"result":"OK","prefixes":["965","966","971","20","44"]}', 200);
     }
 
     public static KwtSMSCalloutMock validateSuccess() {
-        // 2026-11-05 10:08 +03: OK/ER numbers are now 965XXXXXXXX placeholders (pass-through only), the old sample belonged to a real person, int-testnumber
+        // OK/ER numbers are now 965XXXXXXXX placeholders (pass-through only), the old sample belonged to a real person
         return new KwtSMSCalloutMock(
             '{"result":"OK","mobile":{"OK":["965XXXXXXXX"],"ER":["00965XXXXXXXX"],"NR":["966558724477"]}}', 200);
     }

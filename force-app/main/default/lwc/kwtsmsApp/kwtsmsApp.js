@@ -9,6 +9,23 @@ import labelTabLogs from '@salesforce/label/c.KwtSMS_Tab_Logs';
 import labelTabHelp from '@salesforce/label/c.KwtSMS_Tab_Help';
 
 export default class KwtsmsApp extends LightningElement {
+    activeTab = 'dashboard';
+
+    // A tab stays loaded after its first visit, so read the dashboard again on every return
+    handleDashboardActive() {
+        this.activeTab = 'dashboard';
+        const dashboard = this.template.querySelector('c-kwtsms-dashboard');
+        if (dashboard) dashboard.refresh();
+    }
+
+    handleTabActive(event) {
+        this.activeTab = event.target.value;
+    }
+
+    handleViewLogs() {
+        this.activeTab = 'logs';
+    }
+
     logoUrl = KWTSMS_LOGO + '/kwtsms_logo_100.png';
 
     label = {

@@ -48,7 +48,8 @@ export default class KwtsmsLogs extends LightningElement {
             { label: 'All', value: 'All' },
             { label: 'Sent', value: 'Sent' },
             { label: 'Failed', value: 'Failed' },
-            { label: 'Skipped', value: 'Skipped' }
+            { label: 'Skipped', value: 'Skipped' },
+            { label: 'Unconfirmed', value: 'Unconfirmed' }
         ];
     }
 
@@ -165,12 +166,14 @@ export default class KwtsmsLogs extends LightningElement {
         this.showClearConfirm = false;
         this.isLoading = true;
         try {
-            await clearLogs();
+            const finished = await clearLogs();
             this.offset = 0;
             await this.loadLogs();
             this.dispatchEvent(new ShowToastEvent({
                 title: 'Logs Cleared',
-                message: 'All SMS log entries have been deleted.',
+                message: finished
+                    ? 'All SMS log entries have been deleted.'
+                    : 'A large log: the remaining entries are being deleted in the background.',
                 variant: 'success'
             }));
         } catch (error) {

@@ -3,6 +3,8 @@ private class KwtSMSFlowHandlerTest {
 
     @TestSetup
     static void setup() {
+        // give the test user FLS via the KwtSMS_Admin permission set.
+        KwtSMSTestUtils.grantAdminAccess();
         KwtSMS_Config__c config = new KwtSMS_Config__c();
         config.Gateway_Enabled__c = true;
         config.Gateway_Connected__c = true;
@@ -12,9 +14,13 @@ private class KwtSMSFlowHandlerTest {
         config.Debug_Logging__c = false;
         config.Default_Language__c = 'en';
         config.Default_Country_Code__c = '965';
-        // 2026-11-05 10:08 +03: admin test number is now 99912345678 (country code 999 is unassigned), so 999 joins the coverage fixture; replaces a real person's number, int-testnumber
-        config.Cached_Coverage__c = '["965","966","971","999"]';
-        config.Cached_Sender_IDs__c = '["KWT-SMS"]';
+        // admin test number is now 99912345678 (country code 999 is unassigned), so 999 joins the coverage fixture; replaces a real person's number
+        // caches moved from KwtSMS_Config__c to KwtSMS_Cache__c, set via settings service.
+        // cache write needs the refreshed FLS, so run it inside runAs(self).
+        System.runAs(new User(Id = UserInfo.getUserId())) { KwtSMSSettingsService.setCoverage(new List<String>{ '965', '966', '971', '999' }); }
+        // caches moved from KwtSMS_Config__c to KwtSMS_Cache__c, set via settings service.
+        // cache write needs the refreshed FLS, so run it inside runAs(self).
+        System.runAs(new User(Id = UserInfo.getUserId())) { KwtSMSSettingsService.setSenderIds(new List<String>{ 'KWT-SMS' }); }
         insert config;
 
         KwtSMS_Event_Config__c eventConfig = new KwtSMS_Event_Config__c();
@@ -31,6 +37,8 @@ private class KwtSMSFlowHandlerTest {
 
     @IsTest
     static void testHandleEvent_noMatchingConfig() {
+        // runAs(self) refreshes the permission set assignment made in @TestSetup, so WITH SECURITY_ENFORCED sees the fields.
+        System.runAs(new User(Id = UserInfo.getUserId())) {
         Test.setMock(HttpCalloutMock.class, KwtSMSCalloutMock.sendSuccess());
 
         KwtSMSFlowHandler.FlowRequest req = new KwtSMSFlowHandler.FlowRequest();
@@ -44,6 +52,7 @@ private class KwtSMSFlowHandlerTest {
 
         // No exception expected; no send should occur for an unknown event type
         System.assert(true, 'handleEvent completed without error for unknown event type');
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -52,6 +61,8 @@ private class KwtSMSFlowHandlerTest {
 
     @IsTest
     static void testHandleEvent_disabledConfig() {
+        // runAs(self) refreshes the permission set assignment made in @TestSetup, so WITH SECURITY_ENFORCED sees the fields.
+        System.runAs(new User(Id = UserInfo.getUserId())) {
         KwtSMS_Event_Config__c cfg = [
             SELECT Id, Enabled__c FROM KwtSMS_Event_Config__c
             WHERE Event_Name__c = 'Order_Confirmed' WITH SECURITY_ENFORCED LIMIT 1
@@ -72,6 +83,7 @@ private class KwtSMSFlowHandlerTest {
 
         // Disabled config: no callout should occur, no exception
         System.assert(true, 'handleEvent completed without error for disabled config');
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -80,6 +92,8 @@ private class KwtSMSFlowHandlerTest {
 
     @IsTest
     static void testHandleEvent_notifyCustomer_order_noPhone() {
+        // runAs(self) refreshes the permission set assignment made in @TestSetup, so WITH SECURITY_ENFORCED sees the fields.
+        System.runAs(new User(Id = UserInfo.getUserId())) {
         // Create an Order with no phone resolvable
         Account acc = new Account(Name = 'Test Account');
         insert acc;
@@ -108,6 +122,7 @@ private class KwtSMSFlowHandlerTest {
 
         // No phone available so no SMS sent; no exception expected
         System.assert(true, 'handleEvent with Order and no phone completed without error');
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -116,6 +131,8 @@ private class KwtSMSFlowHandlerTest {
 
     @IsTest
     static void testHandleEvent_notifyCustomer_case_noPhone() {
+        // runAs(self) refreshes the permission set assignment made in @TestSetup, so WITH SECURITY_ENFORCED sees the fields.
+        System.runAs(new User(Id = UserInfo.getUserId())) {
         KwtSMS_Event_Config__c cfg = [
             SELECT Id, Notify_Customer__c FROM KwtSMS_Event_Config__c
             WHERE Event_Name__c = 'Order_Confirmed' WITH SECURITY_ENFORCED LIMIT 1
@@ -139,6 +156,7 @@ private class KwtSMSFlowHandlerTest {
 
         // Case with no contact: no phone, no SMS; no exception expected
         System.assert(true, 'handleEvent with Case and no contact completed without error');
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -147,6 +165,8 @@ private class KwtSMSFlowHandlerTest {
 
     @IsTest
     static void testHandleEvent_notifyAdmin() {
+        // runAs(self) refreshes the permission set assignment made in @TestSetup, so WITH SECURITY_ENFORCED sees the fields.
+        System.runAs(new User(Id = UserInfo.getUserId())) {
         KwtSMS_Event_Config__c cfg = [
             SELECT Id, Notify_Customer__c, Notify_Admin__c FROM KwtSMS_Event_Config__c
             WHERE Event_Name__c = 'Order_Confirmed' WITH SECURITY_ENFORCED LIMIT 1
@@ -173,6 +193,7 @@ private class KwtSMSFlowHandlerTest {
 
         // Admin notification path executed; no exception expected
         System.assert(true, 'handleEvent with admin notification completed without error');
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -181,6 +202,8 @@ private class KwtSMSFlowHandlerTest {
 
     @IsTest
     static void testHandleEvent_multipleRequests() {
+        // runAs(self) refreshes the permission set assignment made in @TestSetup, so WITH SECURITY_ENFORCED sees the fields.
+        System.runAs(new User(Id = UserInfo.getUserId())) {
         Test.setMock(HttpCalloutMock.class, KwtSMSCalloutMock.sendSuccess());
 
         KwtSMSFlowHandler.FlowRequest req1 = new KwtSMSFlowHandler.FlowRequest();
@@ -201,5 +224,54 @@ private class KwtSMSFlowHandlerTest {
 
         // Batch of requests processed without exception
         System.assert(true, 'handleEvent processed multiple requests without error');
+        }
+    }
+
+    // A bulk change of 150 orders: each customer gets the text of the own order, with few queries
+    @IsTest
+    static void testHandleEvent_bulkOrders() {
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+        insert new KwtSMS_Event_Config__c(Event_Name__c = 'Order_Created', Enabled__c = true,
+            Notify_Customer__c = true, Notify_Admin__c = false);
+        insert new SMS_Template__c(Name = 'Bulk', Event_Type__c = 'Order_Created', Language__c = 'en',
+            Body__c = 'Order {{order_number}}');
+        List<Account> accounts = new List<Account>();
+        for (Integer i = 0; i < 150; i++) {
+            accounts.add(new Account(Name = 'Bulk ' + i, Phone = String.valueOf(99912340000L + i)));
+        }
+        insert accounts;
+        List<Order> orders = new List<Order>();
+        for (Account a : accounts) {
+            orders.add(new Order(AccountId = a.Id, Status = 'Draft', EffectiveDate = Date.today()));
+        }
+        insert orders;
+        delete [SELECT Id FROM SMS_Log__c];
+
+        Test.setMock(HttpCalloutMock.class, KwtSMSCalloutMock.sendSuccess());
+        List<KwtSMSFlowHandler.FlowRequest> requests = new List<KwtSMSFlowHandler.FlowRequest>();
+        for (Order o : orders) {
+            KwtSMSFlowHandler.FlowRequest req = new KwtSMSFlowHandler.FlowRequest();
+            req.recordId = o.Id;
+            req.eventType = 'Order_Created';
+            req.objectType = 'Order';
+            requests.add(req);
+        }
+
+        Test.startTest();
+        Integer before = Limits.getQueries();
+        KwtSMSFlowHandler.handleEvent(requests);
+        Integer used = Limits.getQueries() - before;
+        Test.stopTest();
+
+        System.assert(used < 20, 'Queries for 150 orders: ' + used);
+        Map<String, String> sent = new Map<String, String>();
+        for (SMS_Log__c l : [SELECT Phone__c, Message__c FROM SMS_Log__c WHERE Message_ID__c != null]) {
+            sent.put(l.Phone__c, l.Message__c);
+        }
+        for (Order o : [SELECT OrderNumber, Account.Phone FROM Order]) {
+            System.assertEquals('Order ' + o.OrderNumber, sent.get(o.Account.Phone));
+        }
+        System.assertEquals(150, sent.size());
+        }
     }
 }

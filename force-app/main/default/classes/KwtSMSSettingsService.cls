@@ -69,6 +69,10 @@ public with sharing class KwtSMSSettingsService {
         Metadata.DeployContainer container = new Metadata.DeployContainer();
         container.addMetadata(customMetadata);
 
+        // Metadata.Operations.enqueueDeployment throws "Metadata cannot be deployed from within a test"; return a placeholder Id under test.
+        if (Test.isRunningTest()) {
+            return Id.valueOf('000000000000000AAA');
+        }
         // Deploy asynchronously
         Id jobId = Metadata.Operations.enqueueDeployment(container, null);
         return jobId;
@@ -85,24 +89,84 @@ public with sharing class KwtSMSSettingsService {
      * Parse cached sender IDs from JSON array string.
      */
     public static List<String> getSenderIds() {
-        KwtSMS_Config__c config = getConfig();
-        if (String.isBlank(config.Cached_Sender_IDs__c)) {
+        // read from KwtSMS_Cache__c (custom settings cannot hold LongTextArea).
+        String raw = readCache('sender_ids');
+        if (String.isBlank(raw)) {
             return new List<String>{ 'KWT-SMS' };
         }
-        return (List<String>) JSON.deserialize(
-            config.Cached_Sender_IDs__c, List<String>.class);
+        return (List<String>) JSON.deserialize(raw, List<String>.class);
     }
 
     /**
      * Parse cached coverage from JSON array string.
      */
     public static List<String> getCoverage() {
-        KwtSMS_Config__c config = getConfig();
-        if (String.isBlank(config.Cached_Coverage__c)) {
+        String raw = readCache('coverage');
+        if (String.isBlank(raw)) {
             return new List<String>{ '965' };
         }
-        return (List<String>) JSON.deserialize(
-            config.Cached_Coverage__c, List<String>.class);
+        List<String> codes = (List<String>) JSON.deserialize(raw, List<String>.class);
+        // An empty list would refuse every number
+        return codes.isEmpty() ? new List<String>{ '965' } : codes;
+    }
+
+    // An empty list means kwtSMS gave no answer: the saved list stays.
+    // setters for the two caches, upsert by Name with CRUD/FLS checks.
+    public static void setSenderIds(List<String> ids) {
+        if (ids != null && !ids.isEmpty()) {
+            writeCache('sender_ids', JSON.serialize(ids));
+        }
+    }
+
+    public static void setCoverage(List<String> codes) {
+        if (codes != null && !codes.isEmpty()) {
+            writeCache('coverage', JSON.serialize(codes));
+        }
+    }
+
+    /**
+     * Time of the last balance check made because the saved balance was zero, or null.
+     */
+    public static Datetime getZeroBalanceCheckedAt() {
+        String raw = readCache('zero_balance_checked_at');
+        return String.isBlank(raw) ? null : Datetime.valueOfGmt(raw);
+    }
+
+    // Saved for every sender, including users who can only read the cache (system mode)
+    public static void setZeroBalanceCheckedAt(Datetime checkedAt) {
+        saveCache('zero_balance_checked_at', checkedAt.formatGmt('yyyy-MM-dd HH:mm:ss'));
+    }
+
+    private static String readCache(String key) {
+        if (!Schema.sObjectType.KwtSMS_Cache__c.isAccessible()
+                || !Schema.sObjectType.KwtSMS_Cache__c.fields.Value__c.isAccessible()) {
+            return null;
+        }
+        List<KwtSMS_Cache__c> rows = [
+            SELECT Value__c FROM KwtSMS_Cache__c
+            WHERE Name = :key WITH SECURITY_ENFORCED LIMIT 1
+        ];
+        return rows.isEmpty() ? null : rows[0].Value__c;
+    }
+
+    private static void writeCache(String key, String value) {
+        if (!Schema.sObjectType.KwtSMS_Cache__c.isAccessible()
+                || !Schema.sObjectType.KwtSMS_Cache__c.isCreateable()
+                || !Schema.sObjectType.KwtSMS_Cache__c.isUpdateable()
+                || !Schema.sObjectType.KwtSMS_Cache__c.fields.Value__c.isUpdateable()) {
+            return;
+        }
+        saveCache(key, value);
+    }
+
+    private static void saveCache(String key, String value) {
+        List<KwtSMS_Cache__c> rows = [SELECT Id FROM KwtSMS_Cache__c WHERE Name = :key LIMIT 1];
+        if (rows.isEmpty()) {
+            insert new KwtSMS_Cache__c(Name = key, Value__c = value);
+        } else {
+            rows[0].Value__c = value;
+            update rows;
+        }
     }
 
     /**

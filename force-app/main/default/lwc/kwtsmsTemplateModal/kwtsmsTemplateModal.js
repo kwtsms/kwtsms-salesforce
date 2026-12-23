@@ -26,10 +26,19 @@ export default class KwtsmsTemplateModal extends LightningElement {
         this.updatePageInfo();
     }
 
+    // A native textarea does not show a bound value: set it on the element
+    renderedCallback() {
+        const textarea = this.template.querySelector('.template-textarea');
+        if (textarea && textarea.value !== this.editedBody) textarea.value = this.editedBody;
+    }
+
     async loadPlaceholders() {
         try {
             const result = await getPlaceholdersForEvent({ eventType: this.eventType });
-            this.placeholders = result ? result : [];
+            this.placeholders = (result || []).map(key => ({
+                key,
+                label: key.replace(/[{}]/g, '').replace(/_/g, ' ')
+            }));
         } catch (e) {
             this.placeholders = [];
         }
@@ -83,15 +92,8 @@ export default class KwtsmsTemplateModal extends LightningElement {
                 pageCount = 1;
                 charsRemaining = firstPageLimit - charCount;
             } else {
-                pageCount =
-                    1 +
-                    Math.ceil(
-                        (charCount - firstPageLimit) / subsequentPageLimit
-                    );
-                const usedInLast =
-                    (charCount - firstPageLimit) % subsequentPageLimit;
-                charsRemaining =
-                    usedInLast === 0 ? 0 : subsequentPageLimit - usedInLast;
+                pageCount = Math.ceil(charCount / subsequentPageLimit);
+                charsRemaining = pageCount * subsequentPageLimit - charCount;
             }
         }
 
@@ -103,7 +105,7 @@ export default class KwtsmsTemplateModal extends LightningElement {
         const limit =
             pageCount <= 1
                 ? encoding === 'Arabic' ? 70 : 160
-                : encoding === 'Arabic' ? 67 : 153;
+                : pageCount * (encoding === 'Arabic' ? 67 : 153);
         return `Characters: ${charCount}/${limit} | Pages: ${pageCount} | Encoding: ${encoding}`;
     }
 
@@ -122,7 +124,6 @@ export default class KwtsmsTemplateModal extends LightningElement {
                 body: this.editedBody
             });
             this.dispatchEvent(new CustomEvent('save'));
-            this.dispatchEvent(new CustomEvent('close'));
         } catch (e) {
             // bubble up to parent for toast
             this.dispatchEvent(

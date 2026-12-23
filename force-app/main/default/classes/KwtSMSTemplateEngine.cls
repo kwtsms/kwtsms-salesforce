@@ -17,6 +17,63 @@ public with sharing class KwtSMSTemplateEngine {
         '{{case_subject}}' => 'Subject'
     };
 
+    // Records and templates read once for a list of records, so a bulk order or case change
+    // does not run queries for each record. The handler fills and clears them.
+    private static Map<Id, SObject> loadedRecords;
+    private static Map<String, SMS_Template__c> loadedTemplates;
+
+    public static void preload(Set<Id> recordIds) {
+        Set<Id> orderIds = new Set<Id>();
+        Set<Id> caseIds = new Set<Id>();
+        for (Id recordId : recordIds) {
+            if (recordId == null) continue;
+            if (recordId.getSObjectType() == Order.SObjectType) orderIds.add(recordId);
+            if (recordId.getSObjectType() == Case.SObjectType) caseIds.add(recordId);
+        }
+        loadedRecords = new Map<Id, SObject>();
+        loadedTemplates = new Map<String, SMS_Template__c>();
+        if (!orderIds.isEmpty()) loadedRecords.putAll(queryOrders(orderIds));
+        if (!caseIds.isEmpty()) loadedRecords.putAll(queryCases(caseIds));
+    }
+
+    public static void clearPreload() {
+        loadedRecords = null;
+        loadedTemplates = null;
+    }
+
+    public static Order getOrder(Id recordId) {
+        if (recordId == null) return null;
+        if (loadedRecords != null) return (Order) loadedRecords.get(recordId);
+        return (Order) queryOrders(new Set<Id>{ recordId }).get(recordId);
+    }
+
+    public static Case getCase(Id recordId) {
+        if (recordId == null) return null;
+        if (loadedRecords != null) return (Case) loadedRecords.get(recordId);
+        return (Case) queryCases(new Set<Id>{ recordId }).get(recordId);
+    }
+
+    private static Map<Id, SObject> queryOrders(Set<Id> ids) {
+        return new Map<Id, SObject>([
+            SELECT OrderNumber, Status, TotalAmount,
+                   BillToContact.Name, BillToContact.FirstName, BillToContact.Phone,
+                   Account.Phone
+            FROM Order
+            WHERE Id IN :ids
+            WITH SECURITY_ENFORCED
+        ]);
+    }
+
+    private static Map<Id, SObject> queryCases(Set<Id> ids) {
+        return new Map<Id, SObject>([
+            SELECT CaseNumber, Status, Subject,
+                   Contact.Name, Contact.Phone
+            FROM Case
+            WHERE Id IN :ids
+            WITH SECURITY_ENFORCED
+        ]);
+    }
+
     /**
      * Resolve a template for an event type and record.
      * Returns the final SMS message text with placeholders replaced.
@@ -63,6 +120,8 @@ public with sharing class KwtSMSTemplateEngine {
     }
 
     private static SMS_Template__c getTemplate(String eventType, String language) {
+        String key = eventType + '|' + language;
+        if (loadedTemplates != null && loadedTemplates.containsKey(key)) return loadedTemplates.get(key);
         List<SMS_Template__c> templates = [
             SELECT Body__c, Default_Body__c
             FROM SMS_Template__c
@@ -70,14 +129,22 @@ public with sharing class KwtSMSTemplateEngine {
             WITH SECURITY_ENFORCED
             LIMIT 1
         ];
-        return templates.isEmpty() ? null : templates[0];
+        SMS_Template__c found = templates.isEmpty() ? null : templates[0];
+        if (loadedTemplates != null) loadedTemplates.put(key, found);
+        return found;
     }
 
     private static Map<String, String> getFieldValues(String eventType, Id recordId) {
         Map<String, String> values = new Map<String, String>();
         Map<String, String> fieldMap = getFieldMap(eventType);
 
-        if (fieldMap == null || recordId == null) return values;
+        if (fieldMap == null) return values;
+        // with no record, every placeholder resolves to empty instead of being left as {{...}} in the SMS.
+        if (recordId == null) {
+            for (String placeholder : fieldMap.keySet()) values.put(placeholder, '');
+            values.put('{{company_name}}', UserInfo.getOrganizationName());
+            return values;
+        }
 
         // Determine object type and query
         String objectType = getObjectType(eventType);
@@ -114,17 +181,8 @@ public with sharing class KwtSMSTemplateEngine {
     private static Map<String, String> queryOrderValues(Id recordId,
             Map<String, String> fieldMap) {
         Map<String, String> values = new Map<String, String>();
-        List<Order> orders = [
-            SELECT OrderNumber, Status, TotalAmount,
-                   BillToContact.Name, BillToContact.FirstName,
-                   Account.Phone
-            FROM Order
-            WHERE Id = :recordId
-            WITH SECURITY_ENFORCED
-            LIMIT 1
-        ];
-        if (orders.isEmpty()) return values;
-        Order o = orders[0];
+        Order o = getOrder(recordId);
+        if (o == null) return values;
 
         values.put('{{customer_name}}', o.BillToContact != null ? o.BillToContact.Name : '');
         values.put('{{customer_first_name}}', o.BillToContact != null ? o.BillToContact.FirstName : '');
@@ -137,16 +195,8 @@ public with sharing class KwtSMSTemplateEngine {
     private static Map<String, String> queryCaseValues(Id recordId,
             Map<String, String> fieldMap) {
         Map<String, String> values = new Map<String, String>();
-        List<Case> cases = [
-            SELECT CaseNumber, Status, Subject,
-                   Contact.Name, Contact.Phone
-            FROM Case
-            WHERE Id = :recordId
-            WITH SECURITY_ENFORCED
-            LIMIT 1
-        ];
-        if (cases.isEmpty()) return values;
-        Case c = cases[0];
+        Case c = getCase(recordId);
+        if (c == null) return values;
 
         values.put('{{customer_name}}', c.Contact != null ? c.Contact.Name : '');
         values.put('{{case_number}}', c.CaseNumber);

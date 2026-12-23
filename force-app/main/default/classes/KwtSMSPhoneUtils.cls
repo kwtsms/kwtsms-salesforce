@@ -10,17 +10,7 @@ public with sharing class KwtSMSPhoneUtils {
         }
 
         // Convert Arabic-Indic digits (U+0660-U+0669) to Latin
-        String result = '';
-        for (Integer i = 0; i < phone.length(); i++) {
-            Integer cp = phone.charAt(i);
-            if (cp >= 0x0660 && cp <= 0x0669) {
-                result += String.valueOf(cp - 0x0660);
-            } else if (cp >= 0x06F0 && cp <= 0x06F9) {
-                result += String.valueOf(cp - 0x06F0);
-            } else {
-                result += phone.substring(i, i + 1);
-            }
-        }
+        String result = latinDigits(phone);
 
         // Strip all non-digit characters
         result = result.replaceAll('[^0-9]', '');
@@ -28,6 +18,22 @@ public with sharing class KwtSMSPhoneUtils {
         // Strip leading zeros
         result = result.replaceFirst('^0+', '');
 
+        return result;
+    }
+
+    private static String latinDigits(String phone) {
+        String result = '';
+        for (Integer i = 0; i < phone.length(); i++) {
+            Integer cp = phone.charAt(i);
+            // Apex has no hex literals (first real deploy failed); decimal code points.
+            if (cp >= 1632 && cp <= 1641) {          // U+0660-U+0669
+                result += String.valueOf(cp - 1632);
+            } else if (cp >= 1776 && cp <= 1785) {   // U+06F0-U+06F9
+                result += String.valueOf(cp - 1776);
+            } else {
+                result += phone.substring(i, i + 1);
+            }
+        }
         return result;
     }
 
@@ -52,6 +58,24 @@ public with sharing class KwtSMSPhoneUtils {
         }
 
         return cleaned;
+    }
+
+    /**
+     * Normalize and add the default country code (965 when blank) to a local number.
+     */
+    public static String normalize(String phone, List<String> coverage, String defaultCountryCode) {
+        String cleaned = normalize(phone);
+
+        // A number written with + or 00 already has its country code.
+        Boolean international = phone != null
+            && Pattern.compile('^[^0-9]*(\\+|00)').matcher(latinDigits(phone)).find();
+        // A local number can start like a country code, so decide by length.
+        if (!international && !cleaned.equals('') && cleaned.length() <= 9) {
+            String code = normalize(defaultCountryCode);
+            cleaned = (code.equals('') ? '965' : code) + cleaned;
+        }
+
+        return normalize(cleaned, coverage);
     }
 
     /**

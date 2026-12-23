@@ -3,7 +3,7 @@
     <fullName>Balance_After__c</fullName>
     <label>Balance After</label>
     <type>Number</type>
-    <precision>10</precision>
-    <scale>0</scale>
+    <precision>18</precision>
+    <scale>2</scale>
     <required>false</required>
 </CustomField>

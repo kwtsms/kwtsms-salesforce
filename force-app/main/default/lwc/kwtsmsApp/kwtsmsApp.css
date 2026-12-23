@@ -1,10 +1,11 @@
+/* colours use SLDS 2 global styling hooks (--slds-g-color-*, light and dark by the org theme) with the old literal as fallback */
 .kwtsms-app {
-    background-color: #ffffff;
+    background-color: var(--slds-g-color-surface-container-1, #ffffff);
     min-height: 100%;
 }
 
 .kwtsms-app__header {
-    border-bottom: 1px solid #dddbda;
+    border-bottom: 1px solid var(--slds-g-color-border-1, #dddbda);
 }
 
 .kwtsms-app__logo {

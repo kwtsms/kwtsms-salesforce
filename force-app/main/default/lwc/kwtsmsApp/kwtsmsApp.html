@@ -11,20 +11,20 @@
             </lightning-layout>
         </div>
         <div class="kwtsms-app__body slds-p-around_medium">
-            <lightning-tabset variant="scoped">
-                <lightning-tab label={label.tabDashboard} value="dashboard">
-                    <c-kwtsms-dashboard></c-kwtsms-dashboard>
+            <lightning-tabset variant="scoped" active-tab-value={activeTab}>
+                <lightning-tab label={label.tabDashboard} value="dashboard" onactive={handleDashboardActive}>
+                    <c-kwtsms-dashboard onviewlogs={handleViewLogs}></c-kwtsms-dashboard>
                 </lightning-tab>
-                <lightning-tab label={label.tabSettings} value="settings">
+                <lightning-tab label={label.tabSettings} value="settings" onactive={handleTabActive}>
                     <c-kwtsms-settings></c-kwtsms-settings>
                 </lightning-tab>
-                <lightning-tab label={label.tabGateway} value="gateway">
+                <lightning-tab label={label.tabGateway} value="gateway" onactive={handleTabActive}>
                     <c-kwtsms-gateway></c-kwtsms-gateway>
                 </lightning-tab>
-                <lightning-tab label={label.tabLogs} value="logs">
+                <lightning-tab label={label.tabLogs} value="logs" onactive={handleTabActive}>
                     <c-kwtsms-logs></c-kwtsms-logs>
                 </lightning-tab>
-                <lightning-tab label={label.tabHelp} value="help">
+                <lightning-tab label={label.tabHelp} value="help" onactive={handleTabActive}>
                     <c-kwtsms-help></c-kwtsms-help>
                 </lightning-tab>
             </lightning-tabset>

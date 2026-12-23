@@ -11,6 +11,7 @@
             <value><fullName>Sent</fullName><default>false</default><label>Sent</label></value>
             <value><fullName>Failed</fullName><default>false</default><label>Failed</label></value>
             <value><fullName>Skipped</fullName><default>false</default><label>Skipped</label></value>
+            <value><fullName>Unconfirmed</fullName><default>false</default><label>Unconfirmed</label></value>
         </valueSetDefinition>
     </valueSet>
 </CustomField>

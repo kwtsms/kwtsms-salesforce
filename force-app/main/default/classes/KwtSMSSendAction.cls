@@ -30,28 +30,21 @@ public with sharing class KwtSMSSendAction {
     )
     public static List<SMSResult> sendSMS(List<SMSRequest> requests) {
         List<SMSResult> results = new List<SMSResult>();
-        Integer SAFE_THRESHOLD = 90;
+        List<SMSResult> queued = new List<SMSResult>();
 
-        List<SMSRequest> currentBatch = new List<SMSRequest>();
-        List<SMSRequest> overflow = new List<SMSRequest>();
-
-        for (Integer i = 0; i < requests.size(); i++) {
-            if (i < SAFE_THRESHOLD) {
-                currentBatch.add(requests[i]);
-            } else {
-                overflow.add(requests[i]);
-            }
-        }
-
-        // Process current batch - each request individually
-        for (SMSRequest req : currentBatch) {
+        // One send per request, so every record gets its own text. The engine queues the
+        // requests that no longer fit in this transaction.
+        for (SMSRequest req : requests) {
             SMSResult res = new SMSResult();
             try {
                 List<String> phones = new List<String>{ req.phoneNumber };
-                KwtSMSEngine.SendResult sendResult = KwtSMSEngine.send(phones, req.messageBody, req.senderId);
+                KwtSMSEngine.SendResult sendResult = KwtSMSEngine.sendDeferred(phones, req.messageBody, req.senderId);
                 res.success = (sendResult.status == 'Sent');
                 res.messageId = sendResult.msgId;
                 res.errorMessage = sendResult.errorMessage;
+                if (sendResult.queued) {
+                    queued.add(res);
+                }
             } catch (Exception e) {
                 res.success = false;
                 res.errorMessage = e.getMessage();
@@ -59,21 +52,11 @@ public with sharing class KwtSMSSendAction {
             results.add(res);
         }
 
-        // Enqueue overflow if any
-        if (!overflow.isEmpty()) {
-            List<String> overflowPhones = new List<String>();
-            String overflowMessage = overflow[0].messageBody;
-            String overflowSender = overflow[0].senderId;
-            for (SMSRequest req : overflow) {
-                overflowPhones.add(req.phoneNumber);
-            }
-            System.enqueueJob(new KwtSMSBulkSendQueueable(overflowPhones, overflowMessage, overflowSender, 1));
-            // Placeholder results for overflow
-            for (SMSRequest req : overflow) {
-                SMSResult res = new SMSResult();
-                res.success = true;
-                res.errorMessage = 'Queued for async processing';
-                results.add(res);
+        // Enqueue, then write logs and balance once, after the last callout
+        if (!KwtSMSEngine.commitPending()) {
+            for (SMSResult res : queued) {
+                res.success = false;
+                res.errorMessage = 'Not sent: the bulk job could not be queued';
             }
         }
 

@@ -1,43 +1,54 @@
 public with sharing class KwtSMSBulkSendQueueable implements Queueable, Database.AllowsCallouts {
-    private static final Integer BATCH_SIZE = 90;
-    private static final Integer MAX_CHAIN_DEPTH = 5;
 
-    private List<String> phones;
-    private String message;
-    private String senderId;
-    private Integer chainDepth;
+    // One API request: up to 200 numbers that get the same text
+    public class Batch {
+        private List<String> phones;
+        private String message;
+        private String senderId;
 
-    public KwtSMSBulkSendQueueable(List<String> phones, String message, String senderId, Integer chainDepth) {
-        this.phones = phones;
-        this.message = message;
-        this.senderId = senderId;
-        this.chainDepth = chainDepth;
+        public Batch(List<String> phones, String message, String senderId) {
+            this.phones = phones;
+            this.message = message;
+            this.senderId = senderId;
+        }
+    }
+
+    @TestVisible
+    private static Integer requestsPerJob = 50;
+    // A request without an answer logs one row per number: stay well inside the DML row limit
+    @TestVisible
+    private static Integer maxLogRows = 2000;
+
+    private List<Batch> batches;
+    private Integer perJob;
+
+    public KwtSMSBulkSendQueueable(List<Batch> batches) {
+        this.batches = batches;
+        this.perJob = requestsPerJob;
     }
 
     public void execute(QueueableContext context) {
-        Integer endIndex = Math.min(BATCH_SIZE, phones.size());
-        List<String> batch = new List<String>();
-        for (Integer i = 0; i < endIndex; i++) {
-            batch.add(phones[i]);
-        }
+        KwtSMSEngine.startJob();
+        requestsPerJob = perJob;    // the next job in the chain keeps the same size
 
-        // Send this batch via engine
-        KwtSMSEngine.send(batch, message, senderId);
-
-        // Handle remaining
-        if (endIndex < phones.size()) {
-            List<String> remaining = new List<String>();
-            for (Integer i = endIndex; i < phones.size(); i++) {
-                remaining.add(phones[i]);
-            }
-
-            if (chainDepth < MAX_CHAIN_DEPTH) {
-                System.enqueueJob(new KwtSMSBulkSendQueueable(remaining, message, senderId, chainDepth + 1));
-            } else {
-                // Log overflow as skipped
-                KwtSMSLogger.logInfo('BULK_OVERFLOW', remaining.size() + ' numbers skipped, max chain depth reached');
-                KwtSMSLogger.flush();
+        // Each batch is tried once. One with an unknown outcome is logged, never resent.
+        Integer done = 0;
+        while (done < batches.size() && done < perJob && KwtSMSLogger.getBufferSize() < maxLogRows) {
+            Batch b = batches[done];
+            done++;
+            try {
+                KwtSMSEngine.sendDeferred(b.phones, b.message, b.senderId);
+            } catch (Exception e) {
+                KwtSMSLogger.logError('SMS_SEND', 'Exception: ' + e.getMessage());
             }
         }
+
+        List<Batch> remaining = new List<Batch>();
+        for (Integer i = done; i < batches.size(); i++) {
+            remaining.add(batches[i]);
+        }
+        KwtSMSEngine.carryOver(remaining);
+        // commitPending enqueues the next job with everything still waiting
+        KwtSMSEngine.commitPending();
     }
 }
