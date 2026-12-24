@@ -3,6 +3,6 @@
     <fullName>Cached_Balance__c</fullName>
     <label>Cached Balance</label>
     <type>Number</type>
-    <precision>10</precision>
-    <scale>0</scale>
+    <precision>18</precision>
+    <scale>2</scale>
 </CustomField>

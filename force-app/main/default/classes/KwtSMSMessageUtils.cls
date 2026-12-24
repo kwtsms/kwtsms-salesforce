@@ -28,8 +28,9 @@ public with sharing class KwtSMSMessageUtils {
 
         // Convert Arabic-Indic digits (U+0660-U+0669) and Extended Arabic-Indic (U+06F0-U+06F9) to Latin digits
         for (Integer i = 0; i < 10; i++) {
-            message = message.replace(String.fromCharArray(new List<Integer>{0x0660 + i}), String.valueOf(i));
-            message = message.replace(String.fromCharArray(new List<Integer>{0x06F0 + i}), String.valueOf(i));
+            // Apex has no hex literals; 1632 = U+0660, 1776 = U+06F0.
+            message = message.replace(String.fromCharArray(new List<Integer>{1632 + i}), String.valueOf(i));
+            message = message.replace(String.fromCharArray(new List<Integer>{1776 + i}), String.valueOf(i));
         }
 
         // Trim whitespace
@@ -59,37 +60,18 @@ public with sharing class KwtSMSMessageUtils {
 
         info.charCount = message.length();
 
-        if (isArabic(message)) {
-            info.encoding = 'Arabic';
-            Integer firstPage = 70;
-            Integer subsequent = 67;
+        Boolean arabic = isArabic(message);
+        info.encoding = arabic ? 'Arabic' : 'English';
+        Integer singlePage = arabic ? 70 : 160;
+        // Every page of a longer message, the first one included, holds fewer characters
+        Integer joinedPage = arabic ? 67 : 153;
 
-            if (info.charCount <= firstPage) {
-                info.pageCount = 1;
-                info.charsRemaining = firstPage - info.charCount;
-            } else {
-                Integer extra = info.charCount - firstPage;
-                // Integer ceiling division: (extra + subsequent - 1) / subsequent
-                Integer extraPages = (extra + subsequent - 1) / subsequent;
-                info.pageCount = 1 + extraPages;
-                Integer usedInLastPage = extra - ((extraPages - 1) * subsequent);
-                info.charsRemaining = subsequent - usedInLastPage;
-            }
+        if (info.charCount <= singlePage) {
+            info.pageCount = 1;
+            info.charsRemaining = singlePage - info.charCount;
         } else {
-            info.encoding = 'English';
-            Integer firstPage = 160;
-            Integer subsequent = 153;
-
-            if (info.charCount <= firstPage) {
-                info.pageCount = 1;
-                info.charsRemaining = firstPage - info.charCount;
-            } else {
-                Integer extra = info.charCount - firstPage;
-                Integer extraPages = (extra + subsequent - 1) / subsequent;
-                info.pageCount = 1 + extraPages;
-                Integer usedInLastPage = extra - ((extraPages - 1) * subsequent);
-                info.charsRemaining = subsequent - usedInLastPage;
-            }
+            info.pageCount = (info.charCount + joinedPage - 1) / joinedPage;
+            info.charsRemaining = info.pageCount * joinedPage - info.charCount;
         }
 
         return info;

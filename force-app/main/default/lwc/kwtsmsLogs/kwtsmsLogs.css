@@ -1,12 +1,13 @@
+/* colours use SLDS 2 global styling hooks (--slds-g-color-*, light and dark by the org theme) with the old literal as fallback */
 /* Filter bar */
 .kwtsms-logs .slds-card {
-    border: 1px solid #dddbda;
+    border: 1px solid var(--slds-g-color-border-1, #dddbda);
 }
 
 /* Footer row */
 .kwtsms-logs-footer {
     padding: 0.75rem 0;
-    border-top: 1px solid #dddbda;
+    border-top: 1px solid var(--slds-g-color-border-1, #dddbda);
     margin-top: 0.5rem;
 }
 
@@ -32,8 +33,8 @@
 
 /* Message body block */
 .kwtsms-detail-body {
-    background: #f3f3f3;
-    border: 1px solid #dddbda;
+    background: var(--slds-g-color-surface-container-2, #f3f3f3);
+    border: 1px solid var(--slds-g-color-border-1, #dddbda);
     border-radius: 4px;
     padding: 0.75rem;
     white-space: pre-wrap;
@@ -43,6 +44,7 @@
 }
 
 /* API response pre block */
+/* dark code block kept literal, reads the same in light and dark */
 .kwtsms-detail-pre {
     background: #1b1b1b;
     color: #e0e0e0;

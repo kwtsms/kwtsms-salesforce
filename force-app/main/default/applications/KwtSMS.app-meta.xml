@@ -2,10 +2,11 @@
 <CustomApplication xmlns="http://soap.sforce.com/2006/04/metadata">
     <label>kwtSMS</label>
     <description>kwtSMS SMS Gateway Integration</description>
-    <formFactors>
-        <formFactor>Large</formFactor>
-    </formFactors>
+    <!-- formFactors takes the value directly, no nested formFactor element. -->
+    <formFactors>Large</formFactors>
+    <!-- navType needs uiType Lightning, otherwise the app is read as Classic. -->
     <navType>Standard</navType>
+    <uiType>Lightning</uiType>
     <tabs>standard-home</tabs>
     <tabs>KwtSMS</tabs>
 </CustomApplication>

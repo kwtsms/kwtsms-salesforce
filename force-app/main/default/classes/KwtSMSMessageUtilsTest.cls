@@ -20,8 +20,9 @@ private class KwtSMSMessageUtilsTest {
     @IsTest
     static void testCleanMessage_stripsHiddenChars() {
         // Build a string with zero-width space (U+200B) and zero-width joiner (U+200D)
-        String zwsp = String.fromCharArray(new List<Integer>{ 0x200B });
-        String zwj  = String.fromCharArray(new List<Integer>{ 0x200D });
+        // decimal code points, Apex has no hex literals.
+        String zwsp = String.fromCharArray(new List<Integer>{ 8203 });
+        String zwj  = String.fromCharArray(new List<Integer>{ 8205 });
         String input = 'Hello' + zwsp + zwj + 'World';
         String result = KwtSMSMessageUtils.cleanMessage(input);
         System.assertEquals('HelloWorld', result, 'Zero-width characters should be stripped');
@@ -30,9 +31,10 @@ private class KwtSMSMessageUtilsTest {
     @IsTest
     static void testCleanMessage_convertsArabicNumerals() {
         // Arabic-Indic digits U+0660-U+0669: 1, 2, 3
-        String one   = String.fromCharArray(new List<Integer>{ 0x0661 });
-        String two   = String.fromCharArray(new List<Integer>{ 0x0662 });
-        String three = String.fromCharArray(new List<Integer>{ 0x0663 });
+        // decimal code points (U+0661-U+0663), Apex has no hex literals.
+        String one   = String.fromCharArray(new List<Integer>{ 1633 });
+        String two   = String.fromCharArray(new List<Integer>{ 1634 });
+        String three = String.fromCharArray(new List<Integer>{ 1635 });
         String input = one + two + three;
         String result = KwtSMSMessageUtils.cleanMessage(input);
         System.assertEquals('123', result, 'Arabic-Indic digits should be converted to Latin digits');
@@ -117,16 +119,16 @@ private class KwtSMSMessageUtilsTest {
         KwtSMSMessageUtils.PageInfo info = KwtSMSMessageUtils.calculatePages(msg);
         System.assertEquals('English', info.encoding, 'Should be English encoding');
         System.assertEquals(2, info.pageCount, '161 chars should require 2 pages');
-        System.assertEquals(152, info.charsRemaining, '152 chars remaining in second page');
+        System.assertEquals(145, info.charsRemaining, '145 chars remaining in second page');
     }
 
     @IsTest
     static void testCalculatePages_english3Pages() {
-        // 160 + 153 + 1 = 314 chars -> 3 pages
-        String msg = 'a'.repeat(314);
+        // Two pages hold 2*153 = 306 chars, so 307 needs 3 pages
+        String msg = 'a'.repeat(307);
         KwtSMSMessageUtils.PageInfo info = KwtSMSMessageUtils.calculatePages(msg);
         System.assertEquals('English', info.encoding, 'Should be English encoding');
-        System.assertEquals(3, info.pageCount, '314 chars should require 3 pages');
+        System.assertEquals(3, info.pageCount, '307 chars should require 3 pages');
         System.assertEquals(152, info.charsRemaining, '152 chars remaining in third page');
     }
 
@@ -148,7 +150,7 @@ private class KwtSMSMessageUtilsTest {
         KwtSMSMessageUtils.PageInfo info = KwtSMSMessageUtils.calculatePages(msg);
         System.assertEquals('Arabic', info.encoding, 'Should be Arabic encoding');
         System.assertEquals(2, info.pageCount, '71 Arabic chars should require 2 pages');
-        System.assertEquals(66, info.charsRemaining, '66 chars remaining in second page');
+        System.assertEquals(63, info.charsRemaining, '63 chars remaining in second page');
     }
 
     @IsTest
@@ -181,16 +183,16 @@ private class KwtSMSMessageUtilsTest {
 
     @IsTest
     static void testValidateLength_exactly7Pages() {
-        // Exactly 7 pages of English: 160 + 6*153 = 160 + 918 = 1078 chars
-        String msg = 'a'.repeat(1078);
+        // Exactly 7 pages of English: 7*153 = 1071 chars
+        String msg = 'a'.repeat(1071);
         Boolean result = KwtSMSMessageUtils.validateLength(msg);
         System.assertEquals(true, result, 'Message fitting in exactly 7 pages should be valid');
     }
 
     @IsTest
     static void testValidateLength_over7Pages() {
-        // 8 pages of English: 160 + 7*153 = 160 + 1071 = 1231 chars
-        String msg = 'a'.repeat(1231);
+        // One char more than 7 pages
+        String msg = 'a'.repeat(1072);
         Boolean result = KwtSMSMessageUtils.validateLength(msg);
         System.assertEquals(false, result, 'Message requiring 8 pages should be invalid');
     }

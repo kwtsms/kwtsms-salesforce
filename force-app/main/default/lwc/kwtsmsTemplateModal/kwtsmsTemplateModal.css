@@ -1,3 +1,4 @@
+/* colours use SLDS 2 global styling hooks (--slds-g-color-*, light and dark by the org theme) with the old literal as fallback */
 .modal-backdrop {
     position: fixed;
     top: 0;
@@ -32,7 +33,7 @@
 }
 
 .placeholder-item:hover {
-    background-color: #f3f3f3;
+    background-color: var(--slds-g-color-surface-container-2, #f3f3f3);
 }
 
 .slds-align-middle {

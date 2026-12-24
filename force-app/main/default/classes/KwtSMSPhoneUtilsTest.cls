@@ -5,10 +5,10 @@ private class KwtSMSPhoneUtilsTest {
     // normalize(String) tests
     // -------------------------------------------------------------------------
 
-    // 2026-11-05 10:09 +03: every sample number is now in the unassigned country code 999
+    // every sample number is now in the unassigned country code 999
     // (99912345678 and neighbours). normalize(), deduplicate() and checkCoverage() are not
     // Kuwait-specific, so the same code paths run. The old samples belonged to real people.
-    // The four verify() Kuwait mobile-prefix tests are parked as a TODO below, int-testnumber
+    // The four verify() Kuwait mobile-prefix tests are parked as a TODO below
     @IsTest
     static void testNormalize_stripsPlusPrefix() {
         String result = KwtSMSPhoneUtils.normalize('+99912345678');
@@ -88,12 +88,12 @@ private class KwtSMSPhoneUtilsTest {
     // verify(String) tests
     // -------------------------------------------------------------------------
 
-    // TODO(int-testnumber): testVerify_validKuwait4, testVerify_validKuwait5,
-    // testVerify_validKuwait6 and testVerify_validKuwait9 were removed on 2026-11-05 10:09 +03
+    // TODO: testVerify_validKuwait4, testVerify_validKuwait5,
+    // testVerify_validKuwait6 and testVerify_validKuwait9 were removed on 
     // because their inputs were real Kuwait mobiles. verify() accepts a 965 number only when it
     // is exactly 11 digits and the digit after 965 is 4, 5, 6 or 9, so any input that passes is
     // a real-looking mobile; no synthetic value exists. Apex cannot read environment variables.
-    // Restore them once Boss decides the source of an approved test mobile per prefix (for
+    // Restore them once a source is decided for an approved test mobile per prefix (for
     // example a protected Custom Metadata record read only in tests). Assert true for each.
 
     @IsTest
@@ -202,5 +202,26 @@ private class KwtSMSPhoneUtilsTest {
         Map<String, List<String>> result = KwtSMSPhoneUtils.checkCoverage(phones, coverage);
         System.assertEquals(0, result.get('covered').size(), 'No numbers should be covered');
         System.assertEquals(2, result.get('uncovered').size(), 'Both numbers should be uncovered');
+    }
+
+    @IsTest
+    static void testNormalize_localNumberGetsDefaultCountryCode() {
+        for (String local : new List<String>{ '96512345', '96501234', '50001234', '98000000', '90012345', '66000000' }) {
+            System.assertEquals('965' + local,
+                KwtSMSPhoneUtils.normalize(local, new List<String>{ '965', '98' }, '965'));
+            System.assertEquals('965' + local, KwtSMSPhoneUtils.normalize(local, null, null));
+        }
+        // 98000000 in Arabic-Indic digits
+        String arabic = String.fromCharArray(new List<Integer>{ 1641, 1640, 1632, 1632, 1632, 1632, 1632, 1632 });
+        System.assertEquals('96598000000', KwtSMSPhoneUtils.normalize(arabic, null, '965'));
+        System.assertEquals('96550000000', KwtSMSPhoneUtils.normalize('+965 50000000', null, '965'));
+        System.assertEquals('96550000000', KwtSMSPhoneUtils.normalize('0096550000000', null, '965'));
+        System.assertEquals('96550000000', KwtSMSPhoneUtils.normalize('96550000000', new List<String>(), '965'));
+        System.assertEquals('966551234567', KwtSMSPhoneUtils.normalize('0551234567', null, '+966'));
+        System.assertEquals('447700900123', KwtSMSPhoneUtils.normalize('+44 7700900123', null, '965'));
+        for (String full : new List<String>{ '+29800000', '0029800000', ' (+298) 00000' }) {
+            System.assertEquals('29800000', KwtSMSPhoneUtils.normalize(full, null, '965'));
+        }
+        System.assertEquals('', KwtSMSPhoneUtils.normalize('', null, '965'));
     }
 }

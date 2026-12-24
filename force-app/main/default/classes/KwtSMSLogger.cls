@@ -22,10 +22,10 @@ public with sharing class KwtSMSLogger {
         logRecord.Balance_After__c = balanceAfter;
         logRecord.Related_Record_ID__c = relatedRecordId;
         logRecord.Related_Object_Type__c = relatedObjectType;
-        logRecord.Sender_ID__c = senderId;
+        logRecord.Sender_ID__c = senderId != null ? senderId.left(50) : null;
         logRecord.Test_Mode__c = testMode != null ? testMode : false;
         logRecord.API_Response__c = stripCredentials(apiResponse);
-        logRecord.Log_Level__c = status == 'Failed' ? 'ERROR' : 'INFO';
+        logRecord.Log_Level__c = status == 'Failed' || status == 'Unconfirmed' ? 'ERROR' : 'INFO';
         buffer.add(logRecord);
     }
 
@@ -56,7 +56,7 @@ public with sharing class KwtSMSLogger {
         logRecord.Event_Type__c = eventType;
         logRecord.Message__c = detail != null ? detail.left(1000) : null;
         logRecord.Log_Level__c = level;
-        logRecord.Status__c = level == 'ERROR' ? 'Failed' : 'Sent';
+        logRecord.Status__c = level == 'ERROR' ? 'Failed' : null;
         buffer.add(logRecord);
     }
 
@@ -65,13 +65,15 @@ public with sharing class KwtSMSLogger {
      * Call this at the end of every transaction.
      * Uses Security.stripInaccessible for CRUD/FLS compliance.
      */
-    public static void flush() {
+    public static Boolean flush() {
         if (!buffer.isEmpty()) {
             SObjectAccessDecision decision = Security.stripInaccessible(
                 AccessType.CREATABLE, buffer);
             insert decision.getRecords();
             buffer.clear();
+            return true;
         }
+        return false;
     }
 
     /**
@@ -103,10 +105,9 @@ public with sharing class KwtSMSLogger {
     }
 
     /**
-     * Get buffer size for testing.
+     * Number of log rows waiting to be written.
      */
-    @TestVisible
-    private static Integer getBufferSize() {
+    public static Integer getBufferSize() {
         return buffer.size();
     }
 

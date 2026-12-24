@@ -12,10 +12,10 @@
                 </lightning-layout-item>
             </lightning-layout>
 
-            <lightning-layout multiline="true">
+            <lightning-layout multiple-rows>
                 <!-- Getting Started -->
                 <lightning-layout-item size="12" medium-device-size="7" padding="around-small">
-                    <lightning-card title="Getting Started" icon-name="utility:steps">
+                    <lightning-card title="Getting Started" icon-name="utility:checklist">
                         <div class="slds-p-around_medium">
                             <ol class="kwtsms-help__steps slds-list_ordered">
                                 <li class="slds-item slds-p-vertical_x-small">{label.step1}</li>
@@ -53,7 +53,7 @@
                 <lightning-layout-item size="12" padding="around-small">
                     <lightning-card title="Useful Links" icon-name="utility:link">
                         <div class="slds-p-around_medium">
-                            <lightning-layout multiline="true">
+                            <lightning-layout multiple-rows>
                                 <lightning-layout-item size="12" small-device-size="6" medium-device-size="4" padding="around-x-small">
                                     <lightning-button
                                         variant="neutral"
@@ -66,7 +66,7 @@
                                     <lightning-button
                                         variant="neutral"
                                         label="Developer API Docs"
-                                        icon-name="utility:code"
+                                        icon-name="utility:apex"
                                         onclick={handleApiDocs}>
                                     </lightning-button>
                                 </lightning-layout-item>
@@ -104,7 +104,7 @@
             <div class="kwtsms-help__footer slds-m-top_large slds-p-top_medium slds-border_top slds-text-body_small slds-text-color_weak">
                 <lightning-layout vertical-align="center">
                     <lightning-layout-item flexibility="auto">
-                        {label.version}: 1.0.0
+                        {label.version}: 0.6.0
                     </lightning-layout-item>
                     <lightning-layout-item>
                         Security issues: <lightning-formatted-email value="support@kwtsms.com"></lightning-formatted-email>

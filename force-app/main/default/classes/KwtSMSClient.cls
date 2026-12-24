@@ -1,18 +1,19 @@
 public with sharing class KwtSMSClient {
     private static final String BASE_URL = 'https://www.kwtsms.com/API/';
     private static final Integer TIMEOUT_MS = 30000;
-    // 2026-11-05 15:00 +03: integration name and version sent to kwtSMS on every call (User-Agent and the
-    // "client" body field), no personal data, so kwtSMS can count accounts per integration, #939.
+    // integration name and version sent to kwtSMS on every call (User-Agent and the
+    // "client" body field), no personal data, so kwtSMS can count accounts per integration.
     // Apex cannot read sfdx-project.json at runtime: keep equal to its versionNumber (major.minor.patch).
     @TestVisible
-    private static final String USER_AGENT = 'kwtsms-salesforce/0.5.0';
+    private static final String USER_AGENT = 'kwtsms-salesforce/0.6.0';
 
     // Response wrapper classes
     public class SendResponse {
         public String result;
         public String msgId;
         public Integer numbers;
-        public Integer pointsCharged;
+        // Decimal so decimal credits (1.5) are kept, not truncated
+        public Decimal pointsCharged;
         public Decimal balanceAfter;
         public String errorCode;
         public String errorDescription;
@@ -93,8 +94,8 @@ public with sharing class KwtSMSClient {
         };
         String responseBody = doPost('coverage/', body);
         Map<String, Object> parsed = (Map<String, Object>) JSON.deserializeUntyped(responseBody);
-        if (parsed.get('result') == 'OK' && parsed.containsKey('coverage')) {
-            List<Object> prefixes = (List<Object>) parsed.get('coverage');
+        if (parsed.get('result') == 'OK' && parsed.containsKey('prefixes')) {
+            List<Object> prefixes = (List<Object>) parsed.get('prefixes');
             List<String> result = new List<String>();
             for (Object p : prefixes) {
                 result.add(String.valueOf(p));
@@ -125,7 +126,7 @@ public with sharing class KwtSMSClient {
         req.setMethod('POST');
         req.setHeader('Content-Type', 'application/json');
         req.setHeader('Accept', 'application/json');
-        // 2026-11-05 15:00 +03: identify the integration in the header and the body, #939.
+        // identify the integration in the header and the body.
         req.setHeader('User-Agent', USER_AGENT);
         body.put('client', USER_AGENT);
         req.setTimeout(TIMEOUT_MS);
@@ -134,10 +135,21 @@ public with sharing class KwtSMSClient {
         Http http = new Http();
         HttpResponse res = http.send(req);
 
-        if (res.getStatusCode() != 200) {
+        // kwtSMS sends its error codes with an HTTP 4xx status: read them, they are a clear answer
+        Boolean refused = res.getStatusCode() / 100 == 4 && isApiError(res.getBody());
+        if (res.getStatusCode() != 200 && !refused) {
             throw new CalloutException('HTTP ' + res.getStatusCode() + ': ' + res.getStatus());
         }
         return res.getBody();
+    }
+
+    private static Boolean isApiError(String body) {
+        try {
+            Map<String, Object> parsed = (Map<String, Object>) JSON.deserializeUntyped(body);
+            return parsed.get('result') == 'ERROR' && parsed.get('code') != null;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private static SendResponse parseSendResponse(String body) {
@@ -147,7 +159,8 @@ public with sharing class KwtSMSClient {
         if (resp.result == 'OK') {
             resp.msgId = (String) parsed.get('msg-id');
             resp.numbers = parsed.get('numbers') != null ? Integer.valueOf(parsed.get('numbers')) : 0;
-            resp.pointsCharged = parsed.get('points-charged') != null ? Integer.valueOf(parsed.get('points-charged')) : 0;
+            // parse as Decimal, Integer.valueOf dropped the fraction
+            resp.pointsCharged = parsed.get('points-charged') != null ? Decimal.valueOf(String.valueOf(parsed.get('points-charged'))) : 0;
             resp.balanceAfter = parsed.get('balance-after') != null ? Decimal.valueOf(String.valueOf(parsed.get('balance-after'))) : 0;
         } else {
             resp.errorCode = (String) parsed.get('code');

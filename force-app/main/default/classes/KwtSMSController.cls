@@ -1,7 +1,7 @@
 public with sharing class KwtSMSController {
 
     // === Dashboard ===
-    @AuraEnabled(cacheable=true)
+    @AuraEnabled
     public static Map<String, Object> getDashboardData() {
         Map<String, Object> data = new Map<String, Object>();
         KwtSMS_Config__c config = KwtSMSSettingsService.getConfig();
@@ -15,13 +15,13 @@ public with sharing class KwtSMSController {
 
         // CRUD check before aggregate queries
         if (Schema.sObjectType.SMS_Log__c.isAccessible()) {
-            data.put('sentToday', [SELECT COUNT() FROM SMS_Log__c WHERE Status__c = 'Sent' AND CreatedDate = TODAY]);
-            data.put('failedToday', [SELECT COUNT() FROM SMS_Log__c WHERE Status__c = 'Failed' AND CreatedDate = TODAY]);
-            data.put('skippedToday', [SELECT COUNT() FROM SMS_Log__c WHERE Status__c = 'Skipped' AND CreatedDate = TODAY]);
+            data.put('sentToday', [SELECT COUNT() FROM SMS_Log__c WHERE Status__c = 'Sent' AND Phone__c != null AND CreatedDate = TODAY]);
+            data.put('failedToday', [SELECT COUNT() FROM SMS_Log__c WHERE Status__c = 'Failed' AND Phone__c != null AND CreatedDate = TODAY]);
+            data.put('skippedToday', [SELECT COUNT() FROM SMS_Log__c WHERE Status__c = 'Skipped' AND Phone__c != null AND CreatedDate = TODAY]);
             Date weekStart = Date.today().toStartOfWeek();
-            data.put('sentWeek', [SELECT COUNT() FROM SMS_Log__c WHERE Status__c = 'Sent' AND CreatedDate >= :weekStart]);
-            data.put('failedWeek', [SELECT COUNT() FROM SMS_Log__c WHERE Status__c = 'Failed' AND CreatedDate >= :weekStart]);
-            data.put('skippedWeek', [SELECT COUNT() FROM SMS_Log__c WHERE Status__c = 'Skipped' AND CreatedDate >= :weekStart]);
+            data.put('sentWeek', [SELECT COUNT() FROM SMS_Log__c WHERE Status__c = 'Sent' AND Phone__c != null AND CreatedDate >= :weekStart]);
+            data.put('failedWeek', [SELECT COUNT() FROM SMS_Log__c WHERE Status__c = 'Failed' AND Phone__c != null AND CreatedDate >= :weekStart]);
+            data.put('skippedWeek', [SELECT COUNT() FROM SMS_Log__c WHERE Status__c = 'Skipped' AND Phone__c != null AND CreatedDate >= :weekStart]);
         }
 
         data.put('eventConfigs', [SELECT Event_Name__c, Label__c, Enabled__c, Notify_Customer__c, Notify_Admin__c FROM KwtSMS_Event_Config__c WITH SECURITY_ENFORCED ORDER BY Event_Name__c]);
@@ -41,35 +41,23 @@ public with sharing class KwtSMSController {
             if (balance.result != 'OK') {
                 result.put('success', false);
                 result.put('error', 'Login failed. Please check your username and password.');
+                KwtSMSLogger.logError('LOGIN', 'Login failed: ' + balance.errorCode);
+                KwtSMSLogger.flush();
                 return result;
             }
 
-            // Save credentials via Metadata API (async)
-            KwtSMSSettingsService.saveCredentials(username, password);
-
-            // Update config
-            KwtSMS_Config__c config = KwtSMSSettingsService.getConfig();
-            config.Cached_Balance__c = balance.available;
-            config.Gateway_Connected__c = true;
-
-            // Fetch sender IDs
             List<String> senderIds = KwtSMSClient.getSenderIds(username, password);
-            config.Cached_Sender_IDs__c = JSON.serialize(senderIds);
-
-            // Fetch coverage
             List<String> coverage = KwtSMSClient.getCoverage(username, password);
-            config.Cached_Coverage__c = JSON.serialize(coverage);
 
-            config.Last_Sync__c = Datetime.now();
-            KwtSMSSettingsService.saveConfig(config);
+            // After the last callout. The other records are saved by the job: Salesforce does not
+            // allow them in the same transaction as the credentials.
+            KwtSMSSettingsService.saveCredentials(username, password);
+            System.enqueueJob(new KwtSMSGatewayStateQueueable(true, balance.available, senderIds, coverage));
 
             result.put('success', true);
             result.put('balance', balance.available);
             result.put('senderIds', senderIds);
             result.put('coverage', coverage);
-
-            KwtSMSLogger.logInfo('LOGIN', 'Gateway login successful');
-            KwtSMSLogger.flush();
         } catch (Exception e) {
             result.put('success', false);
             result.put('error', 'Login failed. Please check your username and password.');
@@ -82,15 +70,8 @@ public with sharing class KwtSMSController {
     @AuraEnabled
     public static void logout() {
         KwtSMSSettingsService.clearCredentials();
-        KwtSMS_Config__c config = KwtSMSSettingsService.getConfig();
-        config.Gateway_Connected__c = false;
-        config.Cached_Balance__c = 0;
-        config.Cached_Sender_IDs__c = '["KWT-SMS"]';
-        config.Cached_Coverage__c = '["965"]';
-        config.Last_Sync__c = null;
-        KwtSMSSettingsService.saveConfig(config);
-        KwtSMSLogger.logInfo('LOGOUT', 'Gateway logout');
-        KwtSMSLogger.flush();
+        System.enqueueJob(new KwtSMSGatewayStateQueueable(
+            false, 0, new List<String>{ 'KWT-SMS' }, new List<String>{ '965' }));
     }
 
     @AuraEnabled
@@ -103,13 +84,18 @@ public with sharing class KwtSMSController {
         KwtSMS_Config__c config = KwtSMSSettingsService.getConfig();
 
         KwtSMSClient.BalanceResponse balance = KwtSMSClient.getBalance(username, password);
-        if (balance.result == 'OK') {
-            config.Cached_Balance__c = balance.available;
+        if (balance.result != 'OK') {
+            AuraHandledException e = new AuraHandledException(balance.errorDescription);
+            e.setMessage(balance.errorDescription);
+            throw e;
         }
+        config.Cached_Balance__c = balance.available;
         List<String> senderIds = KwtSMSClient.getSenderIds(username, password);
-        if (!senderIds.isEmpty()) config.Cached_Sender_IDs__c = JSON.serialize(senderIds);
         List<String> coverage = KwtSMSClient.getCoverage(username, password);
-        if (!coverage.isEmpty()) config.Cached_Coverage__c = JSON.serialize(coverage);
+        // caches moved to KwtSMS_Cache__c.
+        // both callouts first, cache DML after; DML between callouts throws "uncommitted work pending".
+        if (!senderIds.isEmpty()) KwtSMSSettingsService.setSenderIds(senderIds);
+        if (!coverage.isEmpty()) KwtSMSSettingsService.setCoverage(coverage);
 
         config.Last_Sync__c = Datetime.now();
         KwtSMSSettingsService.saveConfig(config);
@@ -151,7 +137,7 @@ public with sharing class KwtSMSController {
         KwtSMSSettingsService.saveConfig(config);
     }
 
-    @AuraEnabled(cacheable=true)
+    @AuraEnabled
     public static List<KwtSMS_Event_Config__c> getEventConfigs() {
         return [SELECT Id, Event_Name__c, Label__c, Enabled__c, Notify_Customer__c, Notify_Admin__c FROM KwtSMS_Event_Config__c WITH SECURITY_ENFORCED ORDER BY Event_Name__c];
     }
@@ -194,7 +180,8 @@ public with sharing class KwtSMSController {
     @AuraEnabled
     public static Admin_Alert_Recipient__c addAdminRecipient(String recipientName, String phone) {
         // Normalize phone
-        String normalizedPhone = KwtSMSPhoneUtils.normalize(phone);
+        String normalizedPhone = KwtSMSPhoneUtils.normalize(
+            phone, null, KwtSMSSettingsService.getConfig().Default_Country_Code__c);
         if (!KwtSMSPhoneUtils.verify(normalizedPhone)) {
             throw new AuraHandledException('Invalid phone number format.');
         }
@@ -259,13 +246,22 @@ public with sharing class KwtSMSController {
         return Database.query(query);
     }
 
+    // One transaction can delete 10,000 rows, so a larger log is finished by a batch job
+    @TestVisible
+    private static Integer clearNowLimit = 9000;
+
+    /**
+     * Delete all log entries. Returns false when the rest is being deleted in the background.
+     */
     @AuraEnabled
-    public static void clearLogs() {
-        List<SMS_Log__c> logsToDelete = [SELECT Id FROM SMS_Log__c WITH SECURITY_ENFORCED LIMIT 10000];
-        while (!logsToDelete.isEmpty()) {
-            delete logsToDelete;
-            logsToDelete = [SELECT Id FROM SMS_Log__c WITH SECURITY_ENFORCED LIMIT 10000];
+    public static Boolean clearLogs() {
+        List<SMS_Log__c> logsToDelete = [SELECT Id FROM SMS_Log__c WITH SECURITY_ENFORCED LIMIT :clearNowLimit];
+        delete logsToDelete;
+        if (logsToDelete.size() < clearNowLimit) {
+            return true;
         }
+        Database.executeBatch(new KwtSMSLogCleanupBatch(), 2000);
+        return false;
     }
 
     // === Utility ===
@@ -279,7 +275,7 @@ public with sharing class KwtSMSController {
         return KwtSMSTemplateEngine.getPlaceholdersForEvent(eventType);
     }
 
-    @AuraEnabled(cacheable=true)
+    @AuraEnabled
     public static Map<String, Object> getGatewayConfig() {
         Map<String, Object> data = new Map<String, Object>();
         KwtSMS_Config__c config = KwtSMSSettingsService.getConfig();

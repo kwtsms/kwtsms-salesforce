@@ -1,4 +1,4 @@
-import { LightningElement, track, wire } from 'lwc';
+import { LightningElement, track } from 'lwc';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import saveGlobalSettings from '@salesforce/apex/KwtSMSController.saveGlobalSettings';
 import getEventConfigs from '@salesforce/apex/KwtSMSController.getEventConfigs';
@@ -37,7 +37,7 @@ export default class KwtsmsSettings extends LightningElement {
         try {
             const config = await getGatewayConfig();
             if (config) {
-                this.gatewayEnabled = config.isEnabled;
+                this.gatewayEnabled = config.gatewayEnabled === true;
                 this.defaultLanguage = config.defaultLanguage || 'en';
             }
         } catch (e) {
@@ -49,7 +49,14 @@ export default class KwtsmsSettings extends LightningElement {
         this.isLoadingEvents = true;
         try {
             const configs = await getEventConfigs();
-            this.eventConfigs = configs ? configs.map(c => ({ ...c })) : [];
+            this.eventConfigs = (configs || []).map(c => ({
+                id: c.Id,
+                eventType: c.Event_Name__c,
+                label: c.Label__c || c.Event_Name__c,
+                isActive: c.Enabled__c === true,
+                notifyCustomer: c.Notify_Customer__c === true,
+                notifyAdmin: c.Notify_Admin__c === true
+            }));
         } catch (e) {
             this.showToast('Error', 'Failed to load event configs', 'error');
         } finally {
@@ -60,9 +67,13 @@ export default class KwtsmsSettings extends LightningElement {
     async loadAdminRecipients() {
         try {
             const recipients = await getAdminRecipients();
-            this.adminRecipients = recipients
-                ? recipients.map(r => ({ ...r, confirmDelete: false }))
-                : [];
+            this.adminRecipients = (recipients || []).map(r => ({
+                id: r.Id,
+                name: r.Name,
+                phone: r.Phone__c,
+                isActive: r.Active__c === true,
+                confirmDelete: false
+            }));
         } catch (e) {
             this.showToast('Error', 'Failed to load admin recipients', 'error');
         }
@@ -80,7 +91,7 @@ export default class KwtsmsSettings extends LightningElement {
     async handleSaveGlobalSettings() {
         try {
             await saveGlobalSettings({
-                isEnabled: this.gatewayEnabled,
+                gatewayEnabled: this.gatewayEnabled,
                 defaultLanguage: this.defaultLanguage
             });
             this.showToast('Success', 'Global settings saved', 'success');
@@ -118,9 +129,16 @@ export default class KwtsmsSettings extends LightningElement {
         const config = this.eventConfigs.find(c => c.eventType === eventType);
         if (!config) return;
         try {
-            await saveEventConfig({ config });
+            await saveEventConfig({
+                configId: config.id,
+                enabled: config.isActive,
+                notifyCustomer: config.notifyCustomer,
+                notifyAdmin: config.notifyAdmin
+            });
         } catch (e) {
             this.showToast('Error', 'Failed to save event config', 'error');
+            // Show the stored values again
+            await this.loadEventConfigs();
         }
     }
 
@@ -131,16 +149,18 @@ export default class KwtsmsSettings extends LightningElement {
         const eventConfig = this.eventConfigs.find(c => c.eventType === eventType);
         try {
             const templates = await getTemplatesForEvent({ eventType });
-            const template = templates
-                ? templates.find(t => t.language === language)
-                : null;
+            const template = (templates || []).find(t => t.Language__c === language);
+            if (!template) {
+                this.showToast('Error', 'No template found for this event', 'error');
+                return;
+            }
             this.activeTemplate = {
-                id: template ? template.id : null,
+                id: template.Id,
                 name: eventConfig ? eventConfig.label : eventType,
                 eventType,
                 language,
-                body: template ? template.body : '',
-                defaultBody: template ? template.defaultBody : ''
+                body: template.Body__c || '',
+                defaultBody: template.Default_Body__c || ''
             };
             this.showTemplateModal = true;
         } catch (e) {
@@ -151,6 +171,10 @@ export default class KwtsmsSettings extends LightningElement {
     handleModalClose() {
         this.showTemplateModal = false;
         this.activeTemplate = {};
+    }
+
+    handleModalError(event) {
+        this.showToast('Error', event.detail, 'error');
     }
 
     handleModalSave() {
@@ -176,13 +200,13 @@ export default class KwtsmsSettings extends LightningElement {
             return;
         }
         try {
-            await addAdminRecipient({ name, phone });
+            await addAdminRecipient({ recipientName: name, phone });
             this.newRecipientName = '';
             this.newRecipientPhone = '';
             await this.loadAdminRecipients();
             this.showToast('Success', 'Recipient added', 'success');
         } catch (e) {
-            this.showToast('Error', 'Failed to add recipient', 'error');
+            this.showToast('Error', e.body && e.body.message ? e.body.message : 'Failed to add recipient', 'error');
         }
     }
 
@@ -190,7 +214,7 @@ export default class KwtsmsSettings extends LightningElement {
         const recipientId = event.target.dataset.recipientId;
         const isActive = event.target.checked;
         try {
-            await toggleAdminRecipient({ recipientId, isActive });
+            await toggleAdminRecipient({ recipientId, active: isActive });
             await this.loadAdminRecipients();
         } catch (e) {
             this.showToast('Error', 'Failed to update recipient', 'error');

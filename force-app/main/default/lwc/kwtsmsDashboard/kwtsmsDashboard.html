@@ -153,6 +153,7 @@
                     <lightning-card title="Notification Events" icon-name="standard:email">
                         <div class="slds-card__body slds-card__body_inner">
                             <template if:true={hasEventConfigs}>
+                                <div class="slds-scrollable_x">
                                 <table class="slds-table slds-table_cell-buffer slds-table_bordered slds-table_striped">
                                     <thead>
                                         <tr class="slds-line-height_reset">
@@ -179,6 +180,7 @@
                                         </template>
                                     </tbody>
                                 </table>
+                                </div>
                             </template>
                             <template if:false={hasEventConfigs}>
                                 <p class="slds-text-color_weak">No event configurations found.</p>

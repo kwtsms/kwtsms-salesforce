@@ -1,3 +1,4 @@
+/* colours use SLDS 2 global styling hooks (--slds-g-color-*, light and dark by the org theme) with the old literal as fallback */
 .kwtsms-help__logo {
     height: 60px;
     width: auto;
@@ -10,12 +11,12 @@
 
 .kwtsms-help__steps .slds-item {
     line-height: 1.6;
-    color: #3e3e3c;
+    color: var(--slds-g-color-on-surface-2, #3e3e3c);
 }
 
 .kwtsms-help__info-item {
     padding-bottom: 0.75rem;
-    border-bottom: 1px solid #f3f3f3;
+    border-bottom: 1px solid var(--slds-g-color-border-1, #f3f3f3);
 }
 
 .kwtsms-help__info-item:last-child {
@@ -24,5 +25,5 @@
 }
 
 .kwtsms-help__footer {
-    color: #706e6b;
+    color: var(--slds-g-color-on-surface-1, #706e6b);
 }
