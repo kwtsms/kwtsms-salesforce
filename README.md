@@ -58,7 +58,7 @@ sf apex run --file setup.apex --target-org my-org
 1. After installation, open the **kwtSMS** Lightning App from the App Launcher.
 2. Go to the **Settings** tab and enter your kwtSMS API credentials.
 3. Click **Login** on the **Gateway** tab to validate the connection.
-4. Configure notification templates on the **Settings** tab.
+4. On the **Settings** tab, switch on **Gateway Enabled** and the events you want, edit the templates, then save. A new installation has the gateway switched off, and nothing is sent until you switch it on.
 5. Assign permission sets:
    - `kwtSMS Admin` to the users who manage the app, its settings and logs.
    - `kwtSMS User` to every other user who sends SMS, including users whose record changes start the order and case flows.
