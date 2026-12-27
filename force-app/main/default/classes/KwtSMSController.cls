@@ -11,6 +11,7 @@ public with sharing class KwtSMSController {
         data.put('testMode', config.Test_Mode__c);
         data.put('gatewayConnected', config.Gateway_Connected__c);
         data.put('gatewayEnabled', config.Gateway_Enabled__c);
+        data.put('loginRefused', config.Gateway_Connected__c && KwtSMSSettingsService.isLoginRefused());
         data.put('lastSync', config.Last_Sync__c);
 
         // CRUD check before aggregate queries
@@ -87,6 +88,13 @@ public with sharing class KwtSMSController {
         KwtSMS_Config__c config = KwtSMSSettingsService.getConfig();
 
         KwtSMSClient.BalanceResponse balance = KwtSMSClient.getBalance(username, password);
+        Boolean refused = KwtSMSClient.loginRefused(balance.result, balance.errorCode);
+        if (refused == true) {
+            // Returned, not thrown: an exception would undo the saved state
+            KwtSMSSettingsService.setLoginRefused(true);
+            result.put('loginRefused', true);
+            return result;
+        }
         if (balance.result != 'OK') {
             AuraHandledException e = new AuraHandledException(balance.errorDescription);
             e.setMessage(balance.errorDescription);
@@ -100,6 +108,7 @@ public with sharing class KwtSMSController {
         if (!senderIds.isEmpty()) KwtSMSSettingsService.setSenderIds(senderIds);
         if (!coverage.isEmpty()) KwtSMSSettingsService.setCoverage(coverage);
 
+        KwtSMSSettingsService.setLoginRefused(refused);
         config.Last_Sync__c = Datetime.now();
         KwtSMSSettingsService.saveConfig(config);
 
@@ -283,6 +292,7 @@ public with sharing class KwtSMSController {
         Map<String, Object> data = new Map<String, Object>();
         KwtSMS_Config__c config = KwtSMSSettingsService.getConfig();
         data.put('gatewayConnected', config.Gateway_Connected__c);
+        data.put('loginRefused', config.Gateway_Connected__c && KwtSMSSettingsService.isLoginRefused());
         data.put('balance', config.Cached_Balance__c);
         data.put('senderId', config.Sender_ID__c);
         data.put('testMode', config.Test_Mode__c);

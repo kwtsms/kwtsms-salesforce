@@ -106,7 +106,7 @@ export default class KwtsmsTemplateModal extends LightningElement {
             pageCount <= 1
                 ? encoding === 'Arabic' ? 70 : 160
                 : pageCount * (encoding === 'Arabic' ? 67 : 153);
-        return `Characters: ${charCount}/${limit} | Pages: ${pageCount} | Encoding: ${encoding}`;
+        return `Characters: ${charCount}/${limit} | SMS parts: ${pageCount} | Encoding: ${encoding}`;
     }
 
     get languageLabel() {
