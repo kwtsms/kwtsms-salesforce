@@ -40,7 +40,9 @@ public with sharing class KwtSMSController {
             KwtSMSClient.BalanceResponse balance = KwtSMSClient.getBalance(username, password);
             if (balance.result != 'OK') {
                 result.put('success', false);
-                result.put('error', 'Login failed. Please check your username and password.');
+                result.put('error', balance.errorCode == null || balance.errorCode == 'ERR003' || String.isBlank(balance.errorDescription)
+                    ? 'Login failed. Please check your username and password.'
+                    : 'Login failed. ' + balance.errorDescription);
                 KwtSMSLogger.logError('LOGIN', 'Login failed: ' + balance.errorCode);
                 KwtSMSLogger.flush();
                 return result;
@@ -60,7 +62,8 @@ public with sharing class KwtSMSController {
             result.put('coverage', coverage);
         } catch (Exception e) {
             result.put('success', false);
-            result.put('error', 'Login failed. Please check your username and password.');
+            // No valid answer from kwtSMS: the login itself was not checked.
+            result.put('error', 'Could not connect to kwtSMS. Your login was not checked. Try again in a minute.');
             KwtSMSLogger.logError('LOGIN', 'Login failed: ' + e.getMessage());
             KwtSMSLogger.flush();
         }
