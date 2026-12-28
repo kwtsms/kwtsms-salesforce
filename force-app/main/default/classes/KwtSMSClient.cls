@@ -5,7 +5,7 @@ public with sharing class KwtSMSClient {
     // "client" body field), no personal data, so kwtSMS can count accounts per integration.
     // Apex cannot read sfdx-project.json at runtime: keep equal to its versionNumber (major.minor.patch).
     @TestVisible
-    private static final String USER_AGENT = 'kwtsms-salesforce/0.6.0';
+    private static final String USER_AGENT = 'kwtsms-salesforce/0.7.0';
 
     // Response wrapper classes
     public class SendResponse {

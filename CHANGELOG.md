@@ -2,12 +2,15 @@
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-30
+
 ### Added
 - A red notice on the Dashboard and Gateway tabs when kwtSMS refuses the saved API username or API password.
 
 ### Changed
 - The login message says when kwtSMS could not be reached.
 - Long messages are counted in SMS parts.
+- Upgrade: stop the daily sync job before you deploy, and start it again after it. The README has the steps.
 
 ### Fixed
 - Bug fixes.
