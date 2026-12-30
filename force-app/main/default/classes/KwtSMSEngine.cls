@@ -14,6 +14,8 @@ public with sharing class KwtSMSEngine {
     // work pending", so nothing is written until commitPending().
     private static Decimal pendingBalance;
     private static Boolean pendingZeroCheck = false;
+    // Last clear answer about the saved login: true = refused, false = accepted, null = none
+    private static Boolean pendingLoginRefused;
     private static Boolean hasWritten = false;
     private static List<KwtSMSBulkSendQueueable.Batch> pendingBatches =
         new List<KwtSMSBulkSendQueueable.Batch>();
@@ -135,8 +137,8 @@ public with sharing class KwtSMSEngine {
         // Step 10: Validate length
         if (!KwtSMSMessageUtils.validateLength(message)) {
             result.status = 'Failed';
-            result.errorMessage = 'Message too long (exceeds 7 pages)';
-            KwtSMSLogger.logError('VALIDATE', 'Message exceeds 7 pages');
+            result.errorMessage = 'Message too long (more than 7 SMS parts)';
+            KwtSMSLogger.logError('VALIDATE', 'Message has more than 7 SMS parts');
             return result;
         }
 
@@ -153,6 +155,8 @@ public with sharing class KwtSMSEngine {
             try {
                 KwtSMSClient.SendResponse response = KwtSMSClient.send(
                     mobile, message, activeSender, username, password, config.Test_Mode__c);
+
+                noteLogin(response.result, response.errorCode);
 
                 // Step 12: Process response
                 if (response.result == 'OK') {
@@ -227,7 +231,15 @@ public with sharing class KwtSMSEngine {
         } catch (Exception e) {
             System.debug(LoggingLevel.ERROR, 'kwtSMS: could not save the balance: ' + e.getMessage());
         }
-        // Separate, so a failed balance write never loses the logs
+        // Separate, so one failed write never loses the others
+        try {
+            if (KwtSMSSettingsService.setLoginRefused(pendingLoginRefused)) {
+                hasWritten = true;
+            }
+            pendingLoginRefused = null;
+        } catch (Exception e) {
+            System.debug(LoggingLevel.ERROR, 'kwtSMS: could not save the login state: ' + e.getMessage());
+        }
         try {
             if (KwtSMSLogger.flush()) {
                 hasWritten = true;
@@ -313,6 +325,13 @@ public with sharing class KwtSMSEngine {
         return lastCheck == null || lastCheck.addMinutes(15) <= now;
     }
 
+    private static void noteLogin(String apiResult, String errorCode) {
+        Boolean refused = KwtSMSClient.loginRefused(apiResult, errorCode);
+        if (refused != null) {
+            pendingLoginRefused = refused;
+        }
+    }
+
     /**
      * Balance from the API, or null when the call fails. Makes a callout, no DML.
      */
@@ -321,6 +340,7 @@ public with sharing class KwtSMSEngine {
             Map<String, String> creds = KwtSMSSettingsService.getCredentials();
             KwtSMSClient.BalanceResponse balance = KwtSMSClient.getBalance(
                 creds.get('username'), creds.get('password'));
+            noteLogin(balance.result, balance.errorCode);
             return balance.result == 'OK' ? balance.available : null;
         } catch (Exception e) {
             KwtSMSLogger.logError('GUARD', 'Balance check failed: ' + e.getMessage());

@@ -11,6 +11,7 @@ public with sharing class KwtSMSController {
         data.put('testMode', config.Test_Mode__c);
         data.put('gatewayConnected', config.Gateway_Connected__c);
         data.put('gatewayEnabled', config.Gateway_Enabled__c);
+        data.put('loginRefused', config.Gateway_Connected__c && KwtSMSSettingsService.isLoginRefused());
         data.put('lastSync', config.Last_Sync__c);
 
         // CRUD check before aggregate queries
@@ -40,7 +41,9 @@ public with sharing class KwtSMSController {
             KwtSMSClient.BalanceResponse balance = KwtSMSClient.getBalance(username, password);
             if (balance.result != 'OK') {
                 result.put('success', false);
-                result.put('error', 'Login failed. Please check your username and password.');
+                result.put('error', balance.errorCode == null || balance.errorCode == 'ERR003' || String.isBlank(balance.errorDescription)
+                    ? 'Login failed. Please check your username and password.'
+                    : 'Login failed. ' + balance.errorDescription);
                 KwtSMSLogger.logError('LOGIN', 'Login failed: ' + balance.errorCode);
                 KwtSMSLogger.flush();
                 return result;
@@ -60,7 +63,8 @@ public with sharing class KwtSMSController {
             result.put('coverage', coverage);
         } catch (Exception e) {
             result.put('success', false);
-            result.put('error', 'Login failed. Please check your username and password.');
+            // No valid answer from kwtSMS: the login itself was not checked.
+            result.put('error', 'Could not connect to kwtSMS. Your login was not checked. Try again in a minute.');
             KwtSMSLogger.logError('LOGIN', 'Login failed: ' + e.getMessage());
             KwtSMSLogger.flush();
         }
@@ -84,6 +88,13 @@ public with sharing class KwtSMSController {
         KwtSMS_Config__c config = KwtSMSSettingsService.getConfig();
 
         KwtSMSClient.BalanceResponse balance = KwtSMSClient.getBalance(username, password);
+        Boolean refused = KwtSMSClient.loginRefused(balance.result, balance.errorCode);
+        if (refused == true) {
+            // Returned, not thrown: an exception would undo the saved state
+            KwtSMSSettingsService.setLoginRefused(true);
+            result.put('loginRefused', true);
+            return result;
+        }
         if (balance.result != 'OK') {
             AuraHandledException e = new AuraHandledException(balance.errorDescription);
             e.setMessage(balance.errorDescription);
@@ -97,6 +108,7 @@ public with sharing class KwtSMSController {
         if (!senderIds.isEmpty()) KwtSMSSettingsService.setSenderIds(senderIds);
         if (!coverage.isEmpty()) KwtSMSSettingsService.setCoverage(coverage);
 
+        KwtSMSSettingsService.setLoginRefused(refused);
         config.Last_Sync__c = Datetime.now();
         KwtSMSSettingsService.saveConfig(config);
 
@@ -280,6 +292,7 @@ public with sharing class KwtSMSController {
         Map<String, Object> data = new Map<String, Object>();
         KwtSMS_Config__c config = KwtSMSSettingsService.getConfig();
         data.put('gatewayConnected', config.Gateway_Connected__c);
+        data.put('loginRefused', config.Gateway_Connected__c && KwtSMSSettingsService.isLoginRefused());
         data.put('balance', config.Cached_Balance__c);
         data.put('senderId', config.Sender_ID__c);
         data.put('testMode', config.Test_Mode__c);

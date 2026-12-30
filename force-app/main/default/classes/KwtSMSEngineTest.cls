@@ -384,7 +384,7 @@ private class KwtSMSEngineTest {
 
         System.assertEquals('Failed', result.status,
             'Expected Failed for message exceeding 7 pages');
-        System.assertEquals('Message too long (exceeds 7 pages)', result.errorMessage,
+        System.assertEquals('Message too long (more than 7 SMS parts)', result.errorMessage,
             'Expected message too long error');
         }
     }

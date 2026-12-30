@@ -19,6 +19,8 @@ public with sharing class KwtSMSGatewayStateQueueable implements Queueable {
     public void execute(QueueableContext context) {
         KwtSMSSettingsService.setSenderIds(senderIds);
         KwtSMSSettingsService.setCoverage(coverage);
+        // a new login was accepted, or there is no saved login any more
+        KwtSMSSettingsService.setLoginRefused(false);
         KwtSMS_Config__c config = KwtSMSSettingsService.getConfig();
         config.Gateway_Connected__c = connected;
         config.Cached_Balance__c = balance;

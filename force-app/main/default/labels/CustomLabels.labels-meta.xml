@@ -392,6 +392,13 @@
         <value>Login failed. Please check your username and password.</value>
     </labels>
     <labels>
+        <fullName>KwtSMS_Error_LoginRefused</fullName>
+        <language>en_US</language>
+        <protected>true</protected>
+        <shortDescription>Error: Saved Login Refused</shortDescription>
+        <value>kwtSMS refused the saved API username or API password. No SMS is sent. Click Logout on the Gateway tab, then log in again.</value>
+    </labels>
+    <labels>
         <fullName>KwtSMS_Error_InvalidPhone</fullName>
         <language>en_US</language>
         <protected>true</protected>

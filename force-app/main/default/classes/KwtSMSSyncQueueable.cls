@@ -7,7 +7,9 @@ public with sharing class KwtSMSSyncQueueable implements Queueable, Database.All
 
         try {
             KwtSMSClient.BalanceResponse balance = KwtSMSClient.getBalance(username, password);
+            Boolean refused = KwtSMSClient.loginRefused(balance.result, balance.errorCode);
             if (balance.result != 'OK') {
+                KwtSMSSettingsService.setLoginRefused(refused);
                 KwtSMSLogger.logError('SYNC', 'Daily sync failed: ' + balance.errorCode + ' ' + balance.errorDescription);
                 KwtSMSLogger.flush();
                 return;
@@ -24,6 +26,7 @@ public with sharing class KwtSMSSyncQueueable implements Queueable, Database.All
                 KwtSMSSettingsService.setCoverage(coverage);
             }
 
+            KwtSMSSettingsService.setLoginRefused(refused);
             config.Last_Sync__c = Datetime.now();
             KwtSMSSettingsService.saveConfig(config);
             KwtSMSLogger.logInfo('SYNC', 'Daily sync completed successfully');

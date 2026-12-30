@@ -28,6 +28,7 @@ import labelGatewayTestTitle from '@salesforce/label/c.KwtSMS_GatewayTest_Title'
 import labelTestSuccess from '@salesforce/label/c.KwtSMS_GatewayTest_Success';
 import labelConnected from '@salesforce/label/c.KwtSMS_Status_Connected';
 import labelLoginFailed from '@salesforce/label/c.KwtSMS_Error_LoginFailed';
+import labelLoginRefused from '@salesforce/label/c.KwtSMS_Error_LoginRefused';
 import labelSendFailed from '@salesforce/label/c.KwtSMS_Error_SendFailed';
 
 const labelDone = 'Done';
@@ -73,10 +74,12 @@ export default class KwtsmsGateway extends LightningElement {
     get labelPhone() { return labelPhone; }
     get labelMessage() { return labelMessage; }
     get labelSendTestSms() { return labelSendTestSms; }
+    get labelLoginRefused() { return labelLoginRefused; }
     get labelGatewayTestTitle() { return labelGatewayTestTitle; }
 
     // State
     @track isConnected = false;
+    @track loginRefused = false;
     @track isLoading = true;
     @track username = '';
     @track password = '';
@@ -128,6 +131,7 @@ export default class KwtsmsGateway extends LightningElement {
     }
 
     applyConfig(config) {
+        this.loginRefused = config.loginRefused === true;
         this.balance = config.balance || 0;
         this.lastSync = config.lastSync || '';
         this.selectedSenderId = config.senderId;
@@ -174,6 +178,7 @@ export default class KwtsmsGateway extends LightningElement {
                 const config = await getGatewayConfig();
                 this.applyConfig({
                     ...config,
+                    loginRefused: false,
                     balance: result.balance,
                     senderIds: result.senderIds,
                     coverage: result.coverage,
@@ -225,8 +230,16 @@ export default class KwtsmsGateway extends LightningElement {
     async handleReload() {
         this.isLoading = true;
         try {
-            await reload();
+            const result = await reload();
             await this.loadConfig();
+            if (result && result.loginRefused) {
+                this.dispatchEvent(new ShowToastEvent({
+                    title: labelReload,
+                    message: labelLoginRefused,
+                    variant: 'error'
+                }));
+                return;
+            }
             this.dispatchEvent(new ShowToastEvent({
                 title: labelReload,
                 message: labelDone,
@@ -288,7 +301,18 @@ export default class KwtsmsGateway extends LightningElement {
             this.testSuccess = false;
             this.testResult = (error && error.body && error.body.message) ? error.body.message : labelSendFailed;
         } finally {
+            await this.refreshLoginState();
             this.isLoading = false;
+        }
+    }
+
+    // A send can show that kwtSMS refuses, or accepts again, the saved login
+    async refreshLoginState() {
+        try {
+            const config = await getGatewayConfig();
+            this.loginRefused = config.loginRefused === true;
+        } catch (error) {
+            // Non-critical, the notice stays as it is
         }
     }
 

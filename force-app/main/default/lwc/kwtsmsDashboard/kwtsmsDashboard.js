@@ -1,5 +1,6 @@
 import { LightningElement, api, track } from 'lwc';
 import getDashboardData from '@salesforce/apex/KwtSMSController.getDashboardData';
+import labelLoginRefused from '@salesforce/label/c.KwtSMS_Error_LoginRefused';
 
 const RECENT_LOG_COLUMNS = [
     {
@@ -31,6 +32,7 @@ export default class KwtsmsDashboard extends LightningElement {
     hasError = false;
     errorMessage = '';
 
+    labelLoginRefused = labelLoginRefused;
     recentLogColumns = RECENT_LOG_COLUMNS;
 
     connectedCallback() {
@@ -87,11 +89,12 @@ export default class KwtsmsDashboard extends LightningElement {
     }
 
     get gatewayLabel() {
+        if (this.data.loginRefused) return 'Login refused';
         return this.data.gatewayConnected ? 'Connected' : 'Disconnected';
     }
 
     get gatewayBadgeClass() {
-        return this.data.gatewayConnected
+        return this.data.gatewayConnected && !this.data.loginRefused
             ? 'slds-badge kwtsms-badge_green'
             : 'slds-badge kwtsms-badge_red';
     }

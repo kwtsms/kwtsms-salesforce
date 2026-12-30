@@ -33,6 +33,11 @@
     </template>
 
     <template if:true={isConnected}>
+        <template if:true={loginRefused}>
+            <div class="slds-notify slds-notify_alert slds-alert_error slds-m-bottom_medium" role="alert">
+                <h2>{labelLoginRefused}</h2>
+            </div>
+        </template>
         <lightning-card title={labelGatewayLogin} icon-name="utility:connected_apps">
             <div class="slds-p-around_medium">
                 <div class="slds-grid slds-gutters slds-wrap">

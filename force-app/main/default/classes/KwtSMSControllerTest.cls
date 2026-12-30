@@ -49,7 +49,7 @@ private class KwtSMSControllerTest {
     private static final String SENDER_OK    = '{"result":"OK","senderid":["KWT-SMS"]}';
     private static final String COVERAGE_OK  = '{"result":"OK","prefixes":["965"]}';
     private static final String SEND_OK      = '{"result":"OK","msg-id":"MSG001","numbers":1,"points-charged":1,"balance-after":99}';
-    private static final String AUTH_ERROR   = '{"result":"ERROR","code":"AUTH_FAILED","description":"Invalid credentials"}';
+    private static final String AUTH_ERROR   = '{"result":"ERROR","code":"ERR003","description":"Invalid credentials"}';
 
     // =========================================================
     // @TestSetup
@@ -616,15 +616,11 @@ private class KwtSMSControllerTest {
     static void testReload_wrongLoginIsShown() {
         System.runAs(new User(Id = UserInfo.getUserId())) {
         Test.setMock(HttpCalloutMock.class, new MultiMock().add('balance/', new SimpleMock(AUTH_ERROR, 403)));
-        String message;
         Test.startTest();
-        try {
-            KwtSMSController.reload();
-        } catch (AuraHandledException e) {
-            message = e.getMessage();
-        }
+        Map<String, Object> result = KwtSMSController.reload();
         Test.stopTest();
-        System.assert(message == 'Invalid credentials', 'The kwtSMS error is shown: ' + message);
+        System.assertEquals(true, result.get('loginRefused'), 'The screen is told that the login is refused');
+        System.assertEquals(true, KwtSMSSettingsService.isLoginRefused(), 'The state is saved');
         }
     }
 

@@ -5,7 +5,7 @@ public with sharing class KwtSMSClient {
     // "client" body field), no personal data, so kwtSMS can count accounts per integration.
     // Apex cannot read sfdx-project.json at runtime: keep equal to its versionNumber (major.minor.patch).
     @TestVisible
-    private static final String USER_AGENT = 'kwtsms-salesforce/0.6.0';
+    private static final String USER_AGENT = 'kwtsms-salesforce/0.7.0';
 
     // Response wrapper classes
     public class SendResponse {
@@ -119,6 +119,24 @@ public with sharing class KwtSMSClient {
         return parseValidateResponse(responseBody);
     }
 
+    /**
+     * What an answer says about the login: false = accepted, true = refused (ERR003), null = nothing.
+     */
+    public static Boolean loginRefused(String result, String errorCode) {
+        if (result == 'OK') {
+            return false;
+        }
+        return errorCode == 'ERR003' ? true : null;
+    }
+
+    // These two errors are for kwtSMS to solve, not for the user: point to support
+    private static String errorText(Map<String, Object> parsed) {
+        String code = (String) parsed.get('code');
+        return code == 'ERR005' || code == 'ERR034'
+            ? 'kwtSMS did not accept the request. Contact kwtSMS support.'
+            : (String) parsed.get('description');
+    }
+
     // Core HTTP POST
     private static String doPost(String endpoint, Map<String, Object> body) {
         HttpRequest req = new HttpRequest();
@@ -164,7 +182,7 @@ public with sharing class KwtSMSClient {
             resp.balanceAfter = parsed.get('balance-after') != null ? Decimal.valueOf(String.valueOf(parsed.get('balance-after'))) : 0;
         } else {
             resp.errorCode = (String) parsed.get('code');
-            resp.errorDescription = (String) parsed.get('description');
+            resp.errorDescription = errorText(parsed);
         }
         return resp;
     }
@@ -178,7 +196,7 @@ public with sharing class KwtSMSClient {
             resp.purchased = parsed.get('purchased') != null ? Decimal.valueOf(String.valueOf(parsed.get('purchased'))) : 0;
         } else {
             resp.errorCode = (String) parsed.get('code');
-            resp.errorDescription = (String) parsed.get('description');
+            resp.errorDescription = errorText(parsed);
         }
         return resp;
     }

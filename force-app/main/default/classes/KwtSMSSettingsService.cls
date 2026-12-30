@@ -137,6 +137,27 @@ public with sharing class KwtSMSSettingsService {
         saveCache('zero_balance_checked_at', checkedAt.formatGmt('yyyy-MM-dd HH:mm:ss'));
     }
 
+    /**
+     * True after kwtSMS refused the saved API username or API password (ERR003), until it accepts them.
+     * Read and saved in system mode: a user who can only send must see and set it too.
+     */
+    public static Boolean isLoginRefused() {
+        List<KwtSMS_Cache__c> rows = [SELECT Value__c FROM KwtSMS_Cache__c WHERE Name = 'login_refused' LIMIT 1];
+        return !rows.isEmpty() && rows[0].Value__c == '1';
+    }
+
+    /**
+     * Save the answer to a call with the saved login. Null (no answer, or another error) keeps the state.
+     * Returns true when a record was written.
+     */
+    public static Boolean setLoginRefused(Boolean refused) {
+        if (refused == null || refused == isLoginRefused()) {
+            return false;
+        }
+        saveCache('login_refused', refused ? '1' : '0');
+        return true;
+    }
+
     private static String readCache(String key) {
         if (!Schema.sObjectType.KwtSMS_Cache__c.isAccessible()
                 || !Schema.sObjectType.KwtSMS_Cache__c.fields.Value__c.isAccessible()) {
